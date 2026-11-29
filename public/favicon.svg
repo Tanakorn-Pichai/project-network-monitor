@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" fill="none">
+  <defs>
+    <linearGradient id="favBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#18181b" />
+      <stop offset="100%" stop-color="#27272a" />
+    </linearGradient>
+    <linearGradient id="favWave" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#a3e635" />
+      <stop offset="100%" stop-color="#84cc16" />
+    </linearGradient>
+  </defs>
+
+  <rect x="4" y="4" width="112" height="112" rx="26" fill="url(#favBg)" stroke="#84cc16" stroke-width="3" />
+
+  <!-- Wi-Fi Arcs -->
+  <path d="M 32 38 C 41 27, 79 27, 88 38" stroke="url(#favWave)" stroke-width="4.5" stroke-linecap="round" />
+  <path d="M 42 48 C 48 40, 72 40, 78 48" stroke="#84cc16" stroke-width="4.5" stroke-linecap="round" />
+  <circle cx="60" cy="58" r="4.5" fill="#84cc16" />
+
+  <!-- Switch Chassis -->
+  <rect x="24" y="68" width="72" height="24" rx="5" fill="#27272a" stroke="#84cc16" stroke-width="2.5" />
+  <circle cx="35" cy="80" r="2.8" fill="#10b981" />
+  <circle cx="45" cy="80" r="2.8" fill="#10b981" />
+  <circle cx="55" cy="80" r="2.8" fill="#84cc16" />
+  <circle cx="65" cy="80" r="2.8" fill="#a3e635" />
+  <circle cx="75" cy="80" r="2.8" fill="#f59e0b" />
+  <circle cx="85" cy="80" r="2.8" fill="#10b981" />
+
+  <!-- Downlink Nodes -->
+  <line x1="42" y1="92" x2="42" y2="104" stroke="#71717a" stroke-width="2.5" stroke-linecap="round" />
+  <circle cx="42" cy="104" r="3.5" fill="#84cc16" />
+  <line x1="60" y1="92" x2="60" y2="107" stroke="#a3e635" stroke-width="3" stroke-linecap="round" />
+  <circle cx="60" cy="107" r="4" fill="#84cc16" />
+  <line x1="78" y1="92" x2="78" y2="104" stroke="#71717a" stroke-width="2.5" stroke-linecap="round" />
+  <circle cx="78" cy="104" r="3.5" fill="#10b981" />
+</svg>

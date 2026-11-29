@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Network Device & AP Monitor - FBA Network Management</title>
+    <meta name="description" content="Web Application for Monitoring and Managing Network Devices and Wireless Access Points - Faculty of Business Administration" />
+    <meta property="og:title" content="Network Device & AP Monitor - FBA Network Management" />
+    <meta property="og:description" content="Web Application for Monitoring and Managing Network Devices and Wireless Access Points - Faculty of Business Administration" />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="/app_logo.svg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="/app_logo.svg" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/app_logo.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Sans+Thai:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <script>
+      // Suppress benign Vite HMR WebSocket connection errors in iframe / proxy environment
+      (function() {
+        var isWsError = function(val) {
+          if (!val) return false;
+          var str = '';
+          if (typeof val === 'string') {
+            str = val;
+          } else if (val instanceof Error) {
+            str = (val.message || '') + ' ' + (val.stack || '');
+          } else if (typeof val === 'object') {
+            try {
+              str = (val.message || '') + ' ' + (val.reason ? (val.reason.message || String(val.reason)) : '') + ' ' + JSON.stringify(val);
+            } catch (e) {
+              str = String(val);
+            }
+          }
+          return /websocket|WebSocket|closed without opened/i.test(str);
+        };
+
+        // Suppress unhandled promise rejections for WebSocket
+        window.addEventListener('unhandledrejection', function(e) {
+          if (isWsError(e.reason) || isWsError(e)) {
+            e.preventDefault();
+            if (e.stopPropagation) e.stopPropagation();
+            if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+            return true;
+          }
+        }, true);
+
+        // Suppress global window error events for WebSocket
+        window.addEventListener('error', function(e) {
+          if (isWsError(e.message) || isWsError(e.error) || isWsError(e)) {
+            e.preventDefault();
+            if (e.stopPropagation) e.stopPropagation();
+            if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+            return true;
+          }
+        }, true);
+
+        // Filter out Vite WebSocket console errors and warnings that trigger parent iframe alerts
+        var origConsoleError = console.error;
+        console.error = function() {
+          var args = Array.prototype.slice.call(arguments);
+          var joined = args.map(function(arg) {
+            if (typeof arg === 'string') return arg;
+            if (arg && arg.message) return arg.message;
+            try { return JSON.stringify(arg); } catch (e) { return String(arg); }
+          }).join(' ');
+
+          if (isWsError(joined) || joined.indexOf('[vite] failed to connect to websocket') !== -1) {
+            return;
+          }
+          return origConsoleError.apply(console, arguments);
+        };
+
+        var origConsoleWarn = console.warn;
+        console.warn = function() {
+          var args = Array.prototype.slice.call(arguments);
+          var joined = args.map(function(arg) {
+            if (typeof arg === 'string') return arg;
+            if (arg && arg.message) return arg.message;
+            try { return JSON.stringify(arg); } catch (e) { return String(arg); }
+          }).join(' ');
+
+          if (isWsError(joined) || joined.indexOf('[vite] failed to connect to websocket') !== -1) {
+            return;
+          }
+          return origConsoleWarn.apply(console, arguments);
+        };
+
+        // Prevent vite-error-overlay from popping up for WebSocket disconnects
+        try {
+          var observer = new MutationObserver(function(mutations) {
+            for (var i = 0; i < mutations.length; i++) {
+              for (var j = 0; j < mutations[i].addedNodes.length; j++) {
+                var node = mutations[i].addedNodes[j];
+                if (node && node.nodeName && node.nodeName.toLowerCase() === 'vite-error-overlay') {
+                  if (node.shadowRoot && isWsError(node.shadowRoot.innerHTML)) {
+                    node.remove();
+                  }
+                }
+              }
+            }
+          });
+          observer.observe(document.documentElement, { childList: true, subtree: true });
+        } catch (e) {}
+
+        // Theme initialization
+        try {
+          var saved = localStorage.getItem('fba_theme');
+          if (saved === 'dark') {
+            document.documentElement.classList.add('dark');
+          } else {
+            document.documentElement.classList.remove('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="bg-[#F6F7F9] dark:bg-zinc-950 text-[#18181B] dark:text-zinc-100 antialiased selection:bg-[#ECFCCB] selection:text-[#18181B]">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+
+

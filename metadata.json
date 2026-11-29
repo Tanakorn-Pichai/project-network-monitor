@@ -1,0 +1,8 @@
+{
+  "name": "Network Device \u0026 AP Monitor v7",
+  "description": "Web Application for Monitoring and Managing Network Devices and Wireless Access Points - Faculty of Business Administration",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

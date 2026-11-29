@@ -1,0 +1,28 @@
+ช่วยปรับปรุงเฉพาะ "ธีม สี ฟอนต์ และสไตล์ UI" (Styling Only) ของเว็บแอปพลิเคชันนี้ให้เป็นสไตล์ Modern Clean Enterprise Dashboard ตามภาพตัวอย่างที่แนบมา โดยมีกฎเหล็กดังนี้:
+
+[กฎเหล็ก - ห้ามละเมิด]
+- ห้ามแก้ไข ลบ หรือเปลี่ยนแปลง Business Logic, State, Props, Event Handlers, API Calls, Routing หรือโครงสร้างข้อมูลเดิมโดยเด็ดขาด
+- ปุ่มกด ตาราง ฟิลเตอร์ กราฟ และฟังก์ชันทุกอย่างต้องทำงานได้เหมือนเดิม 100%
+- ให้แก้ไขเฉพาะ CSS, Tailwind classes, สี, ขอบมน, ฟอนต์ และการจัดวาง Layout เท่านั้น
+
+[รายละเอียดธีมที่ต้องการปรับ]
+1. พื้นหลังและพื้นผิว (Background & Surface):
+   - พื้นหลังหลักของหน้าเว็บ (Canvas): #F6F7F9 (Cool Gray)
+   - การ์ด (Cards), Sidebar และ Modal: พื้นสีขาว (#FFFFFF) ขอบมน 20px (rounded-2xl) เส้นขอบบาง 1px solid #E4E4E7 และลดเงาหนักๆ ออกให้ดูคลีน
+   - ปรับ Sidebar ด้านซ้ายให้เป็นพื้นสีขาวสะอาดตา เน้นเมนูที่เลือก (Active) ด้วยพื้นหลังสีเทาอ่อนและเส้นขีดสีเข้มด้านหน้าเหมือนในภาพตัวอย่าง
+
+2. ชุดสีหลักและสีสถานะ (Color Palette):
+   - ปุ่มคำสั่งหลัก, หัวข้อ, ตัวเลข KPI: สี Charcoal (#18181B)
+   - สีเน้นหลัก (Brand Accent) สำหรับกราฟหลักและแถบความคืบหน้า: สีเขียว Lime (#84CC16) และพื้นหลังอ่อน (#ECFCCB)
+   - สีสถานะ: Online/Up = #10B981, Warning = #F59E0B, Offline/Down = #EF4444
+   - ป้ายสถานะ (Badges) และตัวกรองเวลา (24h/7d/30d): ใช้ทรงแคปซูล (rounded-full) แบบพื้นสีอ่อน (Soft Tint)
+
+3. ฟอนต์และตัวเลข (Typography):
+   - ใช้ฟอนต์ 'Plus Jakarta Sans', 'Inter', 'Noto Sans Thai', sans-serif
+   - บังคับใช้ font-variant-numeric: tabular-nums (คลาส tabular-nums) กับตัวเลข KPI, Latency, Traffic, เปอร์เซ็นต์ และใช้ font-mono กับ IP Address / MAC Address
+
+4. ปุ่มและช่องกรอกข้อมูล:
+   - ปุ่มกดและช่อง Search/Input ใช้ขอบมน 12px (rounded-xl)
+   - ไอคอน UI ใช้ Lucide Icons เส้นบาง (strokeWidth={1.75})
+
+ให้เริ่มปรับที่ไฟล์ Global CSS / Theme Config, Sidebar, Header และสไตล์การ์ดหลักก่อน แล้วสรุปรายชื่อไฟล์ที่แก้ไขมาให้ดูด้วยครับ
