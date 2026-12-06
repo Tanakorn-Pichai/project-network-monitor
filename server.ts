@@ -4,6 +4,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
 import nodemailer from 'nodemailer';
+import apiRouter from './server/api';
 
 dotenv.config();
 
@@ -17,7 +18,8 @@ const app = express();
 const PORT = parseInt(process.env.PORT || '3000', 10);
 const isProd = process.env.NODE_ENV === 'production';
 
-app.use(express.json());
+app.use(express.json({ limit: '15mb' }));
+app.use('/api', apiRouter);
 
 // In-memory runtime notification configuration
 // (Can be updated via Superadmin Notification & Mail Settings)

@@ -29,6 +29,8 @@ export const AddDeviceModal: React.FC<AddDeviceModalProps> = ({
   const [location, setLocation] = useState('');
   const [model, setModel] = useState('Aruba AP-535 Wi-Fi 6');
   const [status, setStatus] = useState<DeviceStatus>('up');
+  const [monitorProtocol, setMonitorProtocol] = useState<'icmp' | 'snmp_v2c' | 'snmp_v3' | 'api'>('icmp');
+  const [snmpPort, setSnmpPort] = useState('161');
 
   // AP specific parameters
   const [channel, setChannel] = useState<number>(36);
@@ -111,7 +113,9 @@ export const AddDeviceModal: React.FC<AddDeviceModalProps> = ({
         out: Math.round((Math.random() * 12 + 2) * 10) / 10,
       },
       model: model.trim(),
-      firmware: type === 'Access Point' ? 'AOS-8.10.0' : 'AOS-CX-10.10',
+      firmware: '',
+      monitorProtocol,
+      snmpPort: Number(snmpPort) || 161,
       ports: type === 'Switch' ? [
         { portNumber: 1, name: '1/1/1 (Uplink)', status: 'up', speed: '10 Gbps', vlan: 1 },
         { portNumber: 2, name: '1/1/2', status: 'up', speed: '1 Gbps', vlan: 20, poeWatts: 15.4 },
@@ -253,6 +257,22 @@ export const AddDeviceModal: React.FC<AddDeviceModalProps> = ({
                 onChange={e => setModel(e.target.value)}
                 className="w-full px-3.5 py-2 text-xs border border-[#E4E4E7] dark:border-zinc-700 bg-[#F6F7F9] dark:bg-zinc-800/70 text-[#18181B] dark:text-zinc-100 rounded-xl focus:outline-none focus:border-[#18181B] dark:focus:border-[#84CC16]"
               />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 block mb-1.5">Monitoring Protocol</label>
+              <select value={monitorProtocol} onChange={e => setMonitorProtocol(e.target.value as typeof monitorProtocol)} className="w-full px-3.5 py-2 text-xs border border-[#E4E4E7] dark:border-zinc-700 bg-[#F6F7F9] dark:bg-zinc-800/70 rounded-xl">
+                <option value="icmp">ICMP Ping (Online/Latency)</option>
+                <option value="snmp_v2c">SNMP v2c (Telemetry)</option>
+                <option value="snmp_v3">SNMP v3 (Secure Telemetry)</option>
+                <option value="api">Vendor API</option>
+              </select>
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 block mb-1.5">SNMP Port</label>
+              <input type="number" min="1" max="65535" value={snmpPort} onChange={e => setSnmpPort(e.target.value)} disabled={monitorProtocol === 'icmp'} className="w-full px-3.5 py-2 text-xs border border-[#E4E4E7] dark:border-zinc-700 bg-[#F6F7F9] dark:bg-zinc-800/70 rounded-xl disabled:opacity-50" />
             </div>
           </div>
 

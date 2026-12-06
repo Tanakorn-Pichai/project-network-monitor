@@ -10,6 +10,7 @@ import {
   AccessPoint,
   Building,
   FloorRoom,
+  FloorWall,
   SystemSettings,
   UserSettings,
   ToastMessage,
@@ -46,7 +47,7 @@ interface AppContextType {
   setCurrentView: (view: AppView) => void;
   currentUser: User | null;
   setCurrentUser: (user: User | null) => void;
-  login: (identifier: string, password?: string, roleName?: string) => { success: boolean; error?: string };
+  login: (identifier: string, password?: string, roleName?: string) => Promise<{ success: boolean; error?: string }>;
   registerUser: (userData: { name: string; email: string; password: string; role?: User['role']; department?: string }) => { success: boolean; error?: string };
   logout: () => void;
 
@@ -101,6 +102,11 @@ interface AppContextType {
   addRoom: (buildingId: string, floorName: string, room: Omit<FloorRoom, 'id'>) => boolean;
   updateRoom: (buildingId: string, floorName: string, roomId: string, updates: Partial<FloorRoom>) => boolean;
   deleteRoom: (buildingId: string, floorName: string, roomId: string) => boolean;
+  setFloorWalls: (buildingId: string, floorName: string, walls: FloorWall[]) => boolean;
+  addFloorWall: (buildingId: string, floorName: string, wall: Omit<FloorWall, 'id'>) => boolean;
+  updateFloorWall: (buildingId: string, floorName: string, wallId: string, updates: Partial<FloorWall>) => boolean;
+  deleteFloorWall: (buildingId: string, floorName: string, wallId: string) => boolean;
+  setFloorScale: (buildingId: string, floorName: string, widthMeters: number) => boolean;
 
   // Management: Devices
   addDevice: (device: Device, apData?: Partial<AccessPoint>) => boolean;
@@ -115,7 +121,6 @@ interface AppContextType {
   selectedDevice: Device | null;
   updateDeviceStatus: (deviceId: string, status: DeviceStatus, responseTime?: number) => void;
   togglePort: (deviceId: string, portNumber: number, action: 'enable' | 'disable') => void;
-  rebootDevice: (deviceId: string) => Promise<boolean>;
   pingDevice: (deviceId: string) => Promise<{ success: boolean; latency: number }>;
   backupDeviceConfig: (deviceId: string) => Promise<boolean>;
   restoreDeviceConfig: (deviceId: string, source?: 'archive' | 'file', filename?: string) => Promise<boolean>;
@@ -124,7 +129,8 @@ interface AppContextType {
   selectedApId: string | null;
   setSelectedApId: (id: string | null) => void;
   updateApChannel: (apId: string, newChannel: number) => void;
-  rebootAp: (apId: string) => Promise<boolean>;
+  updateApTxPower: (apId: string, txPowerDbm: number) => void;
+  updateApPosition: (apId: string, x: number, y: number, roomName?: string) => void;
 
   // Notifications
   unreadAlertCount: number;
@@ -222,158 +228,42 @@ const inferLogCategory = (actionType?: string, description?: string): LogCategor
 };
 
 export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const [currentUser, setCurrentUser] = useState<User | null>(() => {
-    if (typeof window !== 'undefined') {
-      const savedSession = localStorage.getItem('fba_auth_session');
-      if (savedSession) {
-        try {
-          const user = JSON.parse(savedSession);
-          if (user) {
-            const normalizedRole = normalizeUserRole(user.role, user.username);
-            return {
-              ...user,
-              role: normalizedRole,
-              permissions: normalizeUserPermissions(normalizedRole),
-            };
-          }
-          return user;
-        } catch (e) {
-          console.error('Failed to parse saved auth session:', e);
-        }
-      }
-    }
-    return null;
-  });
+  // Authentication and business data come from the API, never a browser mock session.
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [currentView, setCurrentView] = useState<AppView>('login');
 
-  const [currentView, setCurrentView] = useState<AppView>(() => {
-    if (typeof window !== 'undefined' && localStorage.getItem('fba_auth_session')) {
-      return 'dashboard';
-    }
-    return 'login';
-  });
-
-  const [buildings, setBuildings] = useState<Building[]>(() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('fba_buildings');
-      if (saved) {
-        try {
-          const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-        } catch (e) {
-          console.error('Failed to parse buildings:', e);
-        }
-      }
-    }
-    return INITIAL_BUILDINGS;
-  });
+  const [buildings, setBuildings] = useState<Building[]>([]);
 
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('fba_buildings', JSON.stringify(buildings));
-    }
-  }, [buildings]);
+    if (!currentUser) return;
+    fetch('/api/buildings', { credentials: 'include' }).then(r => r.ok ? r.json() : []).then(data => setBuildings(Array.isArray(data) ? data : [])).catch(() => setBuildings([]));
+  }, [currentUser]);
 
-  const [devices, setDevices] = useState<Device[]>(() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('fba_devices');
-      if (saved) {
-        try {
-          const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-        } catch (e) {
-          console.error('Failed to parse devices:', e);
-        }
-      }
-    }
-    return INITIAL_DEVICES;
-  });
+  const [devices, setDevices] = useState<Device[]>([]);
 
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('fba_devices', JSON.stringify(devices));
-    }
-  }, [devices]);
+    if (!currentUser) return;
+    fetch('/api/devices', { credentials: 'include' }).then(r => r.ok ? r.json() : []).then(data => setDevices(Array.isArray(data) ? data : [])).catch(() => setDevices([]));
+  }, [currentUser]);
 
-  const [accessPoints, setAccessPoints] = useState<AccessPoint[]>(() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('fba_access_points');
-      if (saved) {
-        try {
-          const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-        } catch (e) {
-          console.error('Failed to parse access points:', e);
-        }
-      }
-    }
-    return INITIAL_ACCESS_POINTS;
-  });
+  const [accessPoints, setAccessPoints] = useState<AccessPoint[]>([]);
 
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('fba_access_points', JSON.stringify(accessPoints));
-    }
-  }, [accessPoints]);
+    if (!currentUser) return;
+    fetch('/api/access-points', { credentials: 'include' }).then(r => r.ok ? r.json() : []).then(data => setAccessPoints(Array.isArray(data) ? data : [])).catch(() => setAccessPoints([]));
+  }, [currentUser]);
 
   const [deviceFilter, setDeviceFilter] = useState<{
     type?: string;
     status?: string;
     sortBy?: 'name' | 'status' | 'responseTime' | 'ip';
   }>({ type: 'All', status: 'All', sortBy: 'status' });
-  const [notifications, setNotifications] = useState<NotificationAlert[]>(INITIAL_NOTIFICATIONS);
+  const [notifications, setNotifications] = useState<NotificationAlert[]>([]);
 
   // 30-Day Audit Log Retention Policy (เก็บ logs ย้อนหลัง 30 วัน)
   const MAX_LOG_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
-  const [logs, setLogs] = useState<LogEntry[]>(() => {
-    const cutoff = Date.now() - MAX_LOG_RETENTION_MS;
-    const seededLogs = INITIAL_LOGS.map((l, idx) => {
-      const daysAgo = Math.min(28, (idx * 2) % 29);
-      const logDate = new Date(Date.now() - daysAgo * 24 * 60 * 60 * 1000 - (idx + 1) * 1800000);
-      return {
-        ...l,
-        category: l.category || inferLogCategory(l.actionType, l.description),
-        timestamp: logDate.toISOString(),
-      };
-    });
-
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('fba_audit_logs');
-      if (saved) {
-        try {
-          const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            // Enforce only keeping logs within the 30-day window and backfill category
-            const valid: LogEntry[] = parsed
-              .filter((l: LogEntry) => {
-                const time = new Date(l.timestamp).getTime();
-                return !isNaN(time) && time >= cutoff;
-              })
-              .map((l: LogEntry) => ({
-                ...l,
-                category: l.category || inferLogCategory(l.actionType, l.description),
-              }));
-
-            if (valid.length > 0) {
-              // If stored logs predate Notification Logs & Access Logs separation, seed missing category samples once
-              const hasNotifLogs = valid.some(l => l.category === 'notification');
-              const existingIds = new Set(valid.map(l => l.id));
-              if (!hasNotifLogs) {
-                const extraSeeds = seededLogs.filter(
-                  s => (s.category === 'notification' || s.category === 'access') && !existingIds.has(s.id)
-                );
-                return [...extraSeeds, ...valid];
-              }
-              return valid;
-            }
-          }
-        } catch (e) {
-          console.error('Failed to parse saved audit logs:', e);
-        }
-      }
-    }
-    return seededLogs;
-  });
+  const [logs, setLogs] = useState<LogEntry[]>([]);
 
   // Sync logs to localStorage while enforcing the 30-day retention cutoff
   useEffect(() => {
@@ -1068,97 +958,23 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   }, [alertSoundEnabled, language, showToast, users, addLog, currentUser]);
 
   // Auth - Admin-managed credentials only
-  const login = useCallback((identifier: string, password?: string, _roleName?: string): { success: boolean; error?: string } => {
+  const login = useCallback(async (identifier: string, password?: string, _roleName?: string): Promise<{ success: boolean; error?: string }> => {
     const trimmed = identifier.trim().toLowerCase();
-    
-    // Look up user by username OR email
-    const matched = users.find(u =>
-      (u.username && u.username.toLowerCase() === trimmed) ||
-      (u.email && u.email.toLowerCase() === trimmed)
-    );
-
-    if (!matched) {
-      return {
-        success: false,
-        error: language === 'th'
-          ? 'ไม่พบบัญชีผู้ใช้นี้ในระบบ บัญชีและรหัสผ่านต้องได้รับมอบหมายจากผู้ดูแลระบบ (Admin) เท่านั้น'
-          : 'User account not found. Credentials can only be issued by an Admin.',
-      };
+    try {
+      const response = await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include', body: JSON.stringify({ email: trimmed, password }) });
+      const data = await response.json();
+      if (response.ok && data.user) {
+        const serverUser = data.user as User;
+        setCurrentUser(serverUser);
+        localStorage.setItem('fba_auth_session', JSON.stringify(serverUser));
+        setCurrentView('dashboard');
+        return { success: true };
+      }
+      return { success: false, error: data.error || 'Invalid credentials' };
+    } catch {
+      return { success: false, error: 'ไม่สามารถเชื่อมต่อ Backend ได้' };
     }
-
-    // Verify password strictly against user's stored password
-    if (!password || !matched.password || password.trim() !== matched.password.trim()) {
-      return {
-        success: false,
-        error: language === 'th'
-          ? 'รหัสผ่านไม่ถูกต้อง กรุณาติดต่อผู้ดูแลระบบ (Admin) เพื่อขอรับหรือรีเซ็ตรหัสผ่าน'
-          : 'Incorrect password. Please contact an Admin to reset your password.',
-      };
-    }
-
-    if (matched.status === 'inactive' || matched.status === 'suspended') {
-      return {
-        success: false,
-        error: language === 'th'
-          ? 'บัญชีนี้ถูกระงับการใช้งาน กรุณาติดต่อผู้ดูแลระบบ (Admin)'
-          : 'This account has been deactivated. Please contact an Admin.',
-      };
-    }
-
-    const normalizedRole = normalizeUserRole(matched.role, matched.username);
-    const loggedUser: User = {
-      ...matched,
-      role: normalizedRole,
-      permissions: normalizeUserPermissions(normalizedRole),
-      authProvider: 'email',
-      lastActivity: new Date().toISOString(),
-      lastLogin: new Date().toISOString(),
-    };
-
-    setCurrentUser(loggedUser);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('fba_auth_session', JSON.stringify(loggedUser));
-    }
-    setCurrentView('dashboard');
-
-    // Play login chime if sound enabled
-    if (alertSoundEnabled) {
-      soundAlert.play('login');
-    }
-
-    addLog({
-      category: 'access',
-      deviceId: 'SYS-PORTAL',
-      deviceName: 'FBA-NOC-Portal',
-      user: loggedUser.name,
-      actionType: 'User Login',
-      description: `Authenticated user (${loggedUser.username || loggedUser.email}) - Role: ${loggedUser.role}`,
-      result: 'success',
-    });
-
-    // Notify Telegram and Email if user login trigger is enabled
-    if (settings.notificationTriggers?.onUserLogin !== false) {
-      fetch('/api/notifications/dispatch', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title: 'เข้าสู่ระบบเครือข่าย FBA KMUTNB',
-          message: `ผู้ใช้งาน ${loggedUser.name} (${loggedUser.role}) เข้าสู่ระบบห้องควบคุมเครือข่ายสำเร็จ`,
-          severity: 'info',
-          telegramChatIds: loggedUser.telegramChatId ? [loggedUser.telegramChatId] : undefined,
-          recipientEmails: loggedUser.notificationEmail ? [loggedUser.notificationEmail] : undefined,
-          event: 'login_audit',
-        }),
-      }).catch(err => console.warn('Login audit notification dispatch:', err));
-    }
-
-    showToast(
-      language === 'th' ? 'เข้าสู่ระบบสำเร็จ' : 'Login Successful',
-      `${language === 'th' ? 'ยินดีต้อนรับ' : 'Welcome,'} ${loggedUser.name} (${loggedUser.role})`,
-      'success'
-    );
-    return { success: true };
-  }, [users, language, showToast, addLog, alertSoundEnabled, settings.notificationTriggers]);
+  }, []);
 
   // User registration (Admin only)
   const registerUser = useCallback((userData: {
@@ -1562,118 +1378,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     );
   }, [devices, currentUser, addLog, showToast, language, settings.notificationTriggers, dispatchSystemNotification]);
 
-  const rebootDevice = useCallback(async (deviceId: string): Promise<boolean> => {
-    const dev = devices.find(d => d.id === deviceId);
-    const devName = dev ? dev.name : deviceId;
-
-    // Notify Device Control Matrix Event
-    if (settings.notificationTriggers?.onDeviceControl !== false && settings.notificationTriggers?.onConfigChange !== false) {
-      dispatchSystemNotification({
-        title: language === 'th' ? '⚙️ สั่งการอุปกรณ์ / รีบูต (Device Reboot)' : '⚙️ Device Reboot Initiated',
-        message: language === 'th'
-          ? `ผู้ใช้งาน ${currentUser?.name || 'Superadmin'} ได้สั่ง Soft Reboot อุปกรณ์ ${devName} (${dev?.ipAddress || ''}) ผ่าน Web Console`
-          : `Soft reboot initiated on ${devName} by ${currentUser?.name || 'Superadmin'}`,
-        severity: 'warning',
-        deviceId,
-        deviceName: devName,
-        event: 'device_control',
-      });
-    }
-
-    // Set to rebooting / temporary down
-    updateDeviceStatus(deviceId, 'warning', 0);
-    showToast(
-      language === 'th' ? 'กำลังรีบูตอุปกรณ์' : 'Rebooting Device',
-      `${devName} (${dev?.ipAddress}) ${language === 'th' ? 'กำลังเริ่มระบบใหม่...' : 'is rebooting...'}`,
-      'warning'
-    );
-
-    // Immediately reset uptime on device to reflect reboot in progress
-    setDevices(prev =>
-      prev.map(d => {
-        if (d.id === deviceId) {
-          return {
-            ...d,
-            uptime: '0d 0h 0m',
-            uptimeSeconds: 0,
-            lastChecked: new Date().toISOString(),
-          };
-        }
-        return d;
-      })
-    );
-
-    // Simulate reboot cycle
-    await new Promise(res => setTimeout(res, 2200));
-
-    // Back up - Auto-recover the device and all downstream devices (In networking reality, endpoints restore automatically once uplink converges)
-    const downstreamIds = getDownstreamDeviceIds(deviceId, devices);
-    const affectedIds = [deviceId, ...downstreamIds];
-    const affectedIdSet = new Set(affectedIds);
-
-    const newLatency = Math.round((Math.random() * 3 + 1.5) * 10) / 10;
-    setDevices(prev =>
-      prev.map(d => {
-        if (affectedIdSet.has(d.id)) {
-          const restoredLatency = d.id === deviceId ? newLatency : Math.round((Math.random() * 2 + 2) * 10) / 10;
-          return {
-            ...d,
-            status: 'up',
-            responseTime: restoredLatency,
-            cpuUsage: Math.floor(Math.random() * 20 + 15),
-            uptime: d.id === deviceId ? '0d 0h 1m' : d.uptime,
-            uptimeSeconds: d.id === deviceId ? 60 : d.uptimeSeconds,
-            lastChecked: new Date().toISOString(),
-          };
-        }
-        return d;
-      })
-    );
-
-    // Also update if it is an AP or downstream APs
-    setAccessPoints(prev =>
-      prev.map(ap => {
-        const matched = devices.find(d => d.id === ap.id || d.name === ap.name);
-        if (affectedIdSet.has(ap.id) || (matched && affectedIdSet.has(matched.id))) {
-          return {
-            ...ap,
-            status: 'up',
-            signalStrength: -44,
-          };
-        }
-        return ap;
-      })
-    );
-
-    // Add log
-    addLog({
-      deviceId,
-      deviceName: devName,
-      user: currentUser ? currentUser.name : 'Admin',
-      actionType: 'Device Reboot',
-      description: `Soft reboot executed successfully via Web Console. New latency: ${newLatency} ms${
-        downstreamIds.length > 0 ? ` (Auto-recovered ${downstreamIds.length} downstream devices upon uplink convergence)` : ''
-      }`,
-      result: 'success',
-      ipAddress: dev?.ipAddress,
-    });
-
-    // Resolve any alerts for this device and its downstream devices
-    setNotifications(prev =>
-      prev.map(a => (affectedIdSet.has(a.deviceId || '') ? { ...a, status: 'read' } : a))
-    );
-
-    showToast(
-      language === 'th' ? 'รีบูตอุปกรณ์สำเร็จ' : 'Device Reboot Completed',
-      language === 'th'
-        ? `${devName} กลับมาออนไลน์ปกติ (และอุปกรณ์เลเยอร์ล่าง ${downstreamIds.length} ตัว เชื่อมต่อเครือข่ายสำเร็จ)`
-        : `${devName} is back online (and ${downstreamIds.length} downstream devices reconnected)`,
-      'success'
-    );
-
-    return true;
-  }, [devices, currentUser, updateDeviceStatus, addLog, showToast, language, settings.notificationTriggers, dispatchSystemNotification]);
-
   const pingDevice = useCallback(async (deviceId: string): Promise<{ success: boolean; latency: number }> => {
     const dev = devices.find(d => d.id === deviceId);
     if (!dev) return { success: false, latency: 0 };
@@ -1831,67 +1535,76 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     );
   }, [accessPoints, currentUser, addLog, showToast, language, settings.notificationTriggers, dispatchSystemNotification]);
 
-  const rebootAp = useCallback(async (apId: string): Promise<boolean> => {
-    const ap = accessPoints.find(a => a.id === apId);
-    const apName = ap ? ap.name : apId;
-
-    // Notify Device Control Matrix Event
-    if (settings.notificationTriggers?.onDeviceControl !== false && settings.notificationTriggers?.onConfigChange !== false) {
-      dispatchSystemNotification({
-        title: language === 'th' ? '⚙️ รีสตาร์ท Access Point (Device Control)' : '⚙️ AP Restart Initiated',
-        message: language === 'th'
-          ? `ผู้ใช้งาน ${currentUser?.name || 'Superadmin'} ได้สั่งรีสตาร์ทจุดปล่อยสัญญาณ Wi-Fi ${apName}`
-          : `Access Point ${apName} reboot executed by ${currentUser?.name || 'Superadmin'}`,
-        severity: 'warning',
-        deviceId: apId,
-        deviceName: apName,
-        event: 'device_control',
-      });
-    }
+  const updateApPosition = useCallback((apId: string, x: number, y: number, roomName?: string) => {
+    const clampedX = Math.round(Math.min(94, Math.max(6, x)) * 10) / 10;
+    const clampedY = Math.round(Math.min(91, Math.max(9, y)) * 10) / 10;
+    const targetAp = accessPoints.find(ap => ap.id === apId);
 
     setAccessPoints(prev =>
-      prev.map(a => (a.id === apId ? { ...a, status: 'warning' } : a))
-    );
-
-    await new Promise(res => setTimeout(res, 1500));
-
-    setAccessPoints(prev =>
-      prev.map(a =>
-        a.id === apId
+      prev.map(ap =>
+        ap.id === apId
           ? {
-              ...a,
-              status: 'up',
-              signalStrength: -45,
-              clientsCount: Math.floor(Math.random() * 30 + 10),
+              ...ap,
+              x: clampedX,
+              y: clampedY,
+              ...(roomName ? { location: roomName } : {}),
             }
-          : a
+          : ap
       )
     );
 
-    // Also update corresponding device if matching
-    setDevices(prev =>
-      prev.map(d =>
-        d.name === apName ? { ...d, status: 'up', responseTime: 3.5, uptime: '0d 0h 1m', uptimeSeconds: 60 } : d
-      )
-    );
+    if (roomName && targetAp) {
+      setDevices(prev =>
+        prev.map(dev =>
+          dev.id === apId || dev.name === targetAp.name
+            ? { ...dev, location: roomName }
+            : dev
+        )
+      );
+    }
 
     addLog({
       deviceId: apId,
-      deviceName: apName,
+      deviceName: targetAp?.name || apId,
       user: currentUser ? currentUser.name : 'Admin',
-      actionType: 'AP Reboot',
-      description: 'Access Point restarted successfully',
+      actionType: 'AP Position Updated',
+      description: roomName
+        ? `Moved AP to ${roomName} (X: ${clampedX}%, Y: ${clampedY}%)`
+        : `Moved AP position on floor plan to (X: ${clampedX}%, Y: ${clampedY}%)`,
       result: 'success',
-      ipAddress: ap?.ipAddress,
+      ipAddress: targetAp?.ipAddress,
     });
 
     showToast(
-      language === 'th' ? 'รีสตาร์ท AP สำเร็จ' : 'AP Restarted',
-      `${apName} is back online with optimal signal`,
+      language === 'th' ? 'ย้ายตำแหน่ง AP สำเร็จ' : 'AP Position Updated',
+      language === 'th'
+        ? `${targetAp?.name || apId} ถูกย้ายไปที่ ${roomName ? `${roomName} ` : ''}(X: ${Math.round(clampedX)}%, Y: ${Math.round(clampedY)}%)`
+        : `${targetAp?.name || apId} moved to ${roomName ? `${roomName} ` : ''}(X: ${Math.round(clampedX)}%, Y: ${Math.round(clampedY)}%)`,
       'success'
     );
-    return true;
-  }, [accessPoints, currentUser, addLog, showToast, language, settings.notificationTriggers, dispatchSystemNotification]);
+  }, [accessPoints, currentUser, addLog, showToast, language]);
+
+  const updateApTxPower = useCallback((apId: string, txPowerDbm: number) => {
+    const clampedPower = Math.min(26, Math.max(8, Math.round(txPowerDbm)));
+    const targetAp = accessPoints.find(ap => ap.id === apId);
+    setAccessPoints(prev =>
+      prev.map(ap => (ap.id === apId ? { ...ap, txPowerDbm: clampedPower } : ap))
+    );
+    addLog({
+      deviceId: apId,
+      deviceName: targetAp?.name || apId,
+      user: currentUser ? currentUser.name : 'Admin',
+      actionType: 'AP TX Power Adjusted',
+      description: `Transmit power set to ${clampedPower} dBm`,
+      result: 'success',
+      ipAddress: targetAp?.ipAddress,
+    });
+    showToast(
+      language === 'th' ? 'ปรับกำลังส่งสัญญาณสำเร็จ' : 'TX Power Updated',
+      `${targetAp?.name || apId} → ${clampedPower} dBm`,
+      'info'
+    );
+  }, [accessPoints, currentUser, addLog, showToast, language]);
 
   // Notifications
   const unreadAlertCount = notifications.filter(n => n.status === 'unread').length;
@@ -2440,60 +2153,115 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     return true;
   }, [requireNetworkAdmin, language, showToast]);
 
+  // Management: RF Walls, Floor Scale & AI Floor Plan Scan Results
+  const setFloorWalls = useCallback((buildingId: string, floorName: string, walls: FloorWall[]): boolean => {
+    if (!requireNetworkAdmin(language === 'th' ? 'แก้ไขแนวกำแพง' : 'edit floor walls')) return false;
+    setBuildings(prev =>
+      prev.map(b =>
+        b.id === buildingId
+          ? {
+              ...b,
+              floorWalls: {
+                ...(b.floorWalls || {}),
+                [floorName]: walls,
+              },
+            }
+          : b
+      )
+    );
+    return true;
+  }, [requireNetworkAdmin, language]);
+
+  const addFloorWall = useCallback((buildingId: string, floorName: string, wall: Omit<FloorWall, 'id'>): boolean => {
+    if (!requireNetworkAdmin(language === 'th' ? 'วาดกำแพง' : 'draw walls')) return false;
+    const newWall: FloorWall = {
+      ...wall,
+      id: 'wl-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 5),
+    };
+    setBuildings(prev =>
+      prev.map(b => {
+        if (b.id !== buildingId) return b;
+        const existingWalls = b.floorWalls?.[floorName] || [];
+        return {
+          ...b,
+          floorWalls: {
+            ...(b.floorWalls || {}),
+            [floorName]: [...existingWalls, newWall],
+          },
+        };
+      })
+    );
+    return true;
+  }, [requireNetworkAdmin, language]);
+
+  const updateFloorWall = useCallback((buildingId: string, floorName: string, wallId: string, updates: Partial<FloorWall>): boolean => {
+    if (!requireNetworkAdmin(language === 'th' ? 'แก้ไขกำแพง' : 'edit wall')) return false;
+    setBuildings(prev =>
+      prev.map(b => {
+        if (b.id !== buildingId) return b;
+        const existingWalls = b.floorWalls?.[floorName] || [];
+        return {
+          ...b,
+          floorWalls: {
+            ...(b.floorWalls || {}),
+            [floorName]: existingWalls.map(w => (w.id === wallId ? { ...w, ...updates } : w)),
+          },
+        };
+      })
+    );
+    return true;
+  }, [requireNetworkAdmin, language]);
+
+  const deleteFloorWall = useCallback((buildingId: string, floorName: string, wallId: string): boolean => {
+    if (!requireNetworkAdmin(language === 'th' ? 'ลบกำแพง' : 'delete wall')) return false;
+    setBuildings(prev =>
+      prev.map(b => {
+        if (b.id !== buildingId) return b;
+        const existingWalls = b.floorWalls?.[floorName] || [];
+        return {
+          ...b,
+          floorWalls: {
+            ...(b.floorWalls || {}),
+            [floorName]: existingWalls.filter(w => w.id !== wallId),
+          },
+        };
+      })
+    );
+    return true;
+  }, [requireNetworkAdmin, language]);
+
+  const setFloorScale = useCallback((buildingId: string, floorName: string, widthMeters: number): boolean => {
+    if (!requireNetworkAdmin(language === 'th' ? 'ตั้งค่าสเกลระยะทาง' : 'set floor scale')) return false;
+    const clamped = Math.round(Math.min(150, Math.max(6, widthMeters)) * 10) / 10;
+    setBuildings(prev =>
+      prev.map(b =>
+        b.id === buildingId
+          ? {
+              ...b,
+              floorWidthMeters: {
+                ...(b.floorWidthMeters || {}),
+                [floorName]: clamped,
+              },
+            }
+          : b
+      )
+    );
+    return true;
+  }, [requireNetworkAdmin, language]);
+
   // Management: Devices (Add, Edit, Delete)
   const addDevice = useCallback((newDevice: Device, apData?: Partial<AccessPoint>): boolean => {
     if (!requireNetworkAdmin(language === 'th' ? 'เพิ่มอุปกรณ์' : 'add devices')) return false;
+    const typeMap: Record<string, 'Switch' | 'Router' | 'AccessPoint' | 'Firewall' | 'Server'> = { 'Access Point': 'AccessPoint' };
+    fetch('/api/devices', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: newDevice.name, type: typeMap[newDevice.type] || newDevice.type, ipAddress: newDevice.ipAddress, macAddress: newDevice.macAddress, model: newDevice.model, location: newDevice.location, monitorProtocol: (newDevice as any).monitorProtocol || 'icmp', snmpPort: (newDevice as any).snmpPort || 161 }) }).then(async response => {
+      if (!response.ok) throw new Error((await response.json()).error || 'Failed to add device');
+      const saved = await response.json();
+      setDevices(prev => [saved, ...prev]);
+    }).catch(error => showToast(language === 'th' ? 'เพิ่มอุปกรณ์ไม่สำเร็จ' : 'Device add failed', error.message, 'error'));
 
-    setDevices(prev => [newDevice, ...prev]);
-
-    // If device is Access Point, also create an entry in accessPoints for Heat Map
-    if (newDevice.type === 'Access Point') {
-      const newAp: AccessPoint = {
-        id: newDevice.id,
-        name: newDevice.name,
-        building: newDevice.building,
-        floor: newDevice.floor,
-        location: newDevice.location,
-        x: apData?.x ?? 50,
-        y: apData?.y ?? 50,
-        signalStrength: apData?.signalStrength ?? -45,
-        status: newDevice.status,
-        clientsCount: apData?.clientsCount ?? Math.floor(Math.random() * 25) + 5,
-        channel: apData?.channel ?? (Math.random() > 0.5 ? 36 : 6),
-        frequency: apData?.frequency ?? '5GHz',
-        ipAddress: newDevice.ipAddress,
-        model: newDevice.model,
-        coverageRadius: apData?.coverageRadius ?? 25,
-      };
-      setAccessPoints(prev => [newAp, ...prev]);
-    }
-
-    // Update building count
-    setBuildings(prev => prev.map(b => {
-      if (newDevice.building.includes(b.name) || b.name.includes(newDevice.building) || newDevice.building.includes(b.id)) {
-        return {
-          ...b,
-          totalDevices: b.totalDevices + 1,
-          apCount: newDevice.type === 'Access Point' ? b.apCount + 1 : b.apCount,
-        };
-      }
-      return b;
-    }));
-
-    addLog({
-      user: currentUser?.name || 'Administrator',
-      actionType: 'Device Provisioned',
-      description: `Added device ${newDevice.name} (${newDevice.type}) at ${newDevice.building} - ${newDevice.floor}`,
-      result: 'success',
-    });
-
-    showToast(
-      language === 'th' ? 'เพิ่มอุปกรณ์สำเร็จ' : 'Device Added',
-      `${newDevice.name} (${newDevice.ipAddress})`,
-      'success'
-    );
+    showToast(language === 'th' ? 'เพิ่มอุปกรณ์แล้ว' : 'Device added', newDevice.name, 'success');
     return true;
-  }, [requireNetworkAdmin, currentUser, addLog, showToast, language]);
+  }, [requireNetworkAdmin, language, showToast]);
 
   const updateDevice = useCallback((
     deviceId: string,
@@ -2752,6 +2520,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         addRoom,
         updateRoom,
         deleteRoom,
+        setFloorWalls,
+        addFloorWall,
+        updateFloorWall,
+        deleteFloorWall,
+        setFloorScale,
         addDevice,
         updateDevice,
         deleteDevice,
@@ -2762,14 +2535,14 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         selectedDevice,
         updateDeviceStatus,
         togglePort,
-        rebootDevice,
         pingDevice,
         backupDeviceConfig,
         restoreDeviceConfig,
         selectedApId,
         setSelectedApId,
         updateApChannel,
-        rebootAp,
+        updateApTxPower,
+        updateApPosition,
         unreadAlertCount,
         markAlertAsRead,
         markAllAlertsAsRead,

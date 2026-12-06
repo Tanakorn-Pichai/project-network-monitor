@@ -916,7 +916,7 @@ export const DeviceDetailModal: React.FC<DeviceDetailModalProps> = ({
           actionType={controlAction.type}
           portNumber={controlAction.portNumber}
           isOpen={controlAction.open}
-          onClose={() => setControlAction({ open: false, type: 'reboot' })}
+          onClose={() => setControlAction({ open: false, type: 'ping' })}
         />
       )}
     </>

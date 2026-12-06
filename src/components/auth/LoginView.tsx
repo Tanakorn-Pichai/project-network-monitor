@@ -30,7 +30,7 @@ export const LoginView: React.FC = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
-  const handlePasswordLogin = (e: React.FormEvent) => {
+  const handlePasswordLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage('');
 
@@ -45,7 +45,7 @@ export const LoginView: React.FC = () => {
     }
 
     setIsLoading(true);
-    const result = login(identifier.trim(), password);
+    const result = await login(identifier.trim(), password);
     setIsLoading(false);
 
     if (!result.success) {

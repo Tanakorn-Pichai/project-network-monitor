@@ -1,0 +1,370 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url = env("DATABASE_URL")
+}
+
+enum UserRole {
+  Admin
+  User
+}
+enum UserStatus {
+  active
+  suspended
+  inactive
+}
+enum DeviceType {
+  Switch
+  Router
+  AccessPoint
+  Firewall
+  Server
+}
+enum DeviceStatus {
+  up
+  down
+  warning
+}
+enum MonitorProtocol {
+  icmp
+  snmp_v2c
+  snmp_v3
+  api
+}
+enum PortStatus {
+  up
+  down
+  disabled
+}
+enum WallMaterial {
+  concrete
+  brick
+  wood
+  drywall
+  glass
+  metal
+}
+enum WifiBand {
+  BAND_2_4GHZ
+  BAND_5GHZ
+  BAND_6GHZ
+}
+enum SeverityLevel {
+  critical
+  warning
+  recovery
+  info
+  average
+  high
+  disaster
+}
+enum AlertStatus {
+  read
+  unread
+}
+enum LogCategory {
+  event
+  notification
+  access
+}
+enum ActionResult {
+  success
+  failed
+  pending
+}
+
+model User {
+  id String @id @default(uuid())
+  username String? @unique
+  name String
+  email String @unique
+  passwordHash String @map("password_hash")
+  role UserRole @default(User)
+  status UserStatus @default(active)
+  department String @default("")
+  phone String?
+  avatarUrl String? @map("avatar_url")
+  authProvider String @default("email") @map("auth_provider")
+  telegramChatId String? @map("telegram_chat_id")
+  telegramUsername String? @map("telegram_username")
+  telegramBoundAt DateTime? @map("telegram_bound_at")
+  notificationEmail String? @map("notification_email")
+  permissions Json @default("{\"canControlDevices\":false,\"canManageUsers\":false,\"canEditSettings\":false,\"canViewLogs\":true}")
+  lastLoginAt DateTime? @map("last_login_at")
+  lastActivityAt DateTime @default(now()) @map("last_activity_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  settings UserSettings?
+  auditLogs AuditLog[]
+  @@map("users")
+}
+model UserSettings {
+  userId String @id @map("user_id")
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  theme String @default("light")
+  language String @default("th")
+  alertSoundEnabled Boolean @default(true) @map("alert_sound_enabled")
+  soundVolume Int @default(80) @map("sound_volume")
+  pollingIntervalSeconds Int @default(30) @map("polling_interval_seconds")
+  autoRefresh Boolean @default(true) @map("auto_refresh")
+  defaultViewMode String @default("table") @map("default_view_mode")
+  telegramNotifyEnabled Boolean @default(true) @map("telegram_notify_enabled")
+  personalTelegramChatId String? @map("personal_telegram_chat_id")
+  emailNotifyEnabled Boolean @default(true) @map("email_notify_enabled")
+  personalEmail String? @map("personal_email")
+  notificationTriggers Json @default("{}") @map("notification_triggers")
+  latencyWarningMs Int @default(50) @map("latency_warning_ms")
+  latencyCriticalMs Int @default(120) @map("latency_critical_ms")
+  packetLossThreshold Float @default(5) @map("packet_loss_threshold")
+  apClientThreshold Int @default(35) @map("ap_client_threshold")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  @@map("user_settings")
+}
+model Building {
+  id String @id @default(uuid())
+  code String @unique
+  name String
+  thaiName String @map("thai_name")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  floors Floor[]
+  devices Device[]
+  @@map("buildings")
+}
+model Floor {
+  id String @id @default(uuid())
+  buildingId String @map("building_id")
+  building Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  name String
+  sortOrder Int @default(1) @map("sort_order")
+  planImageUrl String? @map("plan_image_url")
+  widthMeters Float @default(40) @map("width_meters")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  rooms FloorRoom[]
+  walls FloorWall[]
+  devices Device[]
+  @@unique([buildingId, name])
+  @@map("floors")
+}
+model FloorRoom {
+  id String @id @default(uuid())
+  floorId String @map("floor_id")
+  floor Floor @relation(fields: [floorId], references: [id], onDelete: Cascade)
+  name String
+  nameEn String? @map("name_en")
+  vlan Int?
+  capacity Int?
+  description String?
+  x Float
+  y Float
+  width Float
+  height Float
+  createdAt DateTime @default(now()) @map("created_at")
+  @@map("floor_rooms")
+}
+model FloorWall {
+  id String @id @default(uuid())
+  floorId String @map("floor_id")
+  floor Floor @relation(fields: [floorId], references: [id], onDelete: Cascade)
+  x1 Float
+  y1 Float
+  x2 Float
+  y2 Float
+  material WallMaterial @default(concrete)
+  label String?
+  createdAt DateTime @default(now()) @map("created_at")
+  @@map("floor_walls")
+}
+model Device {
+  id String @id @default(uuid())
+  deviceCode String? @unique @map("device_code")
+  name String
+  type DeviceType
+  ipAddress String @unique @map("ip_address")
+  macAddress String @default("") @map("mac_address")
+  model String @default("")
+  serialNumber String @default("") @map("serial_number")
+  firmware String @default("")
+  buildingId String? @map("building_id")
+  building Building? @relation(fields: [buildingId], references: [id], onDelete: SetNull)
+  floorId String? @map("floor_id")
+  floor Floor? @relation(fields: [floorId], references: [id], onDelete: SetNull)
+  location String @default("")
+  monitorProtocol MonitorProtocol @default(icmp) @map("monitor_protocol")
+  snmpCommunityEnc String? @map("snmp_community_enc")
+  snmpPort Int @default(161) @map("snmp_port")
+  pollEnabled Boolean @default(true) @map("poll_enabled")
+  status DeviceStatus @default(up)
+  responseTime Float @default(0) @map("response_time_ms")
+  packetLossPct Float @default(0) @map("packet_loss_pct")
+  uptimeSeconds BigInt @default(0) @map("uptime_seconds")
+  trafficInMbps Float @default(0) @map("traffic_in_mbps")
+  trafficOutMbps Float @default(0) @map("traffic_out_mbps")
+  cpuUsage Float @default(0) @map("cpu_usage")
+  memoryUsage Float @default(0) @map("memory_usage")
+  storageUsage Float @default(0) @map("storage_usage")
+  temperature Float @default(0)
+  lastCheckedAt DateTime? @map("last_checked_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  ports DevicePort[]
+  accessPoint AccessPoint?
+  metrics DeviceMetricHistory[]
+  alerts NotificationAlert[] @relation("AlertDevice")
+  nodePosition TopologyNodePosition?
+  auditLogs AuditLog[]
+  configBackups DeviceConfigBackup[]
+  @@index([status])
+  @@map("devices")
+}
+model DevicePort {
+  id String @id @default(uuid())
+  deviceId String @map("device_id")
+  device Device @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  portNumber Int @map("port_number")
+  name String
+  status PortStatus @default(up)
+  speed String @default("1 Gbps")
+  vlan Int @default(1)
+  poeWatts Float? @map("poe_watts")
+  connectedMac String? @map("connected_mac")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  @@unique([deviceId, portNumber])
+  @@map("device_ports")
+}
+model AccessPoint {
+  deviceId String @id @map("device_id")
+  device Device @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  x Float @default(50)
+  y Float @default(50)
+  signalStrength Int @default(-55) @map("signal_strength")
+  txPowerDbm Int @default(20) @map("tx_power_dbm")
+  clientsCount Int @default(0) @map("clients_count")
+  channel Int @default(36)
+  frequency WifiBand @default(BAND_5GHZ)
+  coverageRadius Float @default(25) @map("coverage_radius")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  @@map("access_points")
+}
+model DeviceMetricHistory {
+  id BigInt @id @default(autoincrement())
+  deviceId String @map("device_id")
+  device Device @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  recordedAt DateTime @default(now()) @map("recorded_at")
+  status DeviceStatus
+  responseTimeMs Float? @map("response_time_ms")
+  packetLossPct Float? @map("packet_loss_pct")
+  trafficInMbps Float? @map("traffic_in_mbps")
+  trafficOutMbps Float? @map("traffic_out_mbps")
+  cpuUsage Float? @map("cpu_usage")
+  memoryUsage Float? @map("memory_usage")
+  temperature Float?
+  clientsCount Int? @map("clients_count")
+  @@index([deviceId, recordedAt(sort: Desc)])
+  @@map("device_metrics_history")
+}
+model NotificationAlert {
+  id String @id @default(uuid())
+  deviceId String? @map("device_id")
+  device Device? @relation("AlertDevice", fields: [deviceId], references: [id], onDelete: SetNull)
+  deviceName String @map("device_name")
+  deviceType DeviceType @map("device_type")
+  ipAddress String @map("ip_address")
+  building String @default("")
+  location String @default("")
+  message String
+  severity SeverityLevel
+  alertType String @default("warning") @map("alert_type")
+  status AlertStatus @default(unread)
+  details String?
+  createdAt DateTime @default(now()) @map("created_at")
+  timelineEvents IncidentTimelineEvent[]
+  @@index([status, createdAt(sort: Desc)])
+  @@map("alerts")
+}
+model AuditLog {
+  id BigInt @id @default(autoincrement())
+  category LogCategory @default(event)
+  channel String?
+  deviceId String? @map("device_id")
+  device Device? @relation(fields: [deviceId], references: [id], onDelete: SetNull)
+  userId String? @map("user_id")
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+  actorName String @map("actor_name")
+  actionType String @map("action_type")
+  description String
+  result ActionResult @default(success)
+  ipAddress String? @map("ip_address")
+  details Json?
+  timestamp DateTime @default(now())
+  @@index([timestamp(sort: Desc)])
+  @@map("audit_logs")
+}
+model TopologyNodePosition {
+  nodeKey String @id @map("node_key")
+  deviceId String? @unique @map("device_id")
+  device Device? @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  x Float
+  y Float
+  updatedAt DateTime @updatedAt @map("updated_at")
+  @@map("topology_node_positions")
+}
+model TopologyLink {
+  id String @id @default(uuid())
+  sourceNodeKey String @map("source_node_key")
+  targetNodeKey String @map("target_node_key")
+  sourceDeviceId String? @map("source_device_id")
+  targetDeviceId String? @map("target_device_id")
+  sourcePortId String? @map("source_port_id")
+  targetPortId String? @map("target_port_id")
+  linkSpeed String @default("1G") @map("link_speed")
+  isCustom Boolean @default(true) @map("is_custom")
+  createdAt DateTime @default(now()) @map("created_at")
+  @@unique([sourceNodeKey, targetNodeKey])
+  @@map("topology_links")
+}
+model IncidentTimelineEvent {
+  id String @id @default(uuid())
+  alertId String @map("alert_id")
+  alert NotificationAlert @relation(fields: [alertId], references: [id], onDelete: Cascade)
+  time String
+  title String
+  description String
+  type String
+  @@map("alert_timeline_events")
+}
+model DeviceConfigBackup {
+  id String @id @default(uuid())
+  deviceId String @map("device_id")
+  device Device @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  filename String
+  configContent String @map("config_content")
+  checksumSha256 String @map("checksum_sha256")
+  createdById String?
+  createdAt DateTime @default(now()) @map("created_at")
+  @@map("device_config_backups")
+}
+model SystemSettings {
+  id Int @id @default(1)
+  facultyName String @map("faculty_name")
+  facultyNameEn String @map("faculty_name_en")
+  departmentName String @map("department_name")
+  pollingIntervalSec Int @default(30) @map("polling_interval_sec")
+  pingTimeoutMs Int @default(2000) @map("ping_timeout_ms")
+  cpuThresholdPercent Int @default(85) @map("cpu_threshold_percent")
+  packetLossThreshold Float @default(5) @map("packet_loss_threshold")
+  latencyThresholds Json @default("{\"warning\":50,\"critical\":120}") @map("latency_thresholds")
+  apClientThreshold Int @default(35) @map("ap_client_threshold")
+  telegramNotifyEnabled Boolean @default(false) @map("telegram_notify_enabled")
+  telegramBotTokenEnc String? @map("telegram_bot_token_enc")
+  telegramConfig Json? @map("telegram_config")
+  emailNotifyEnabled Boolean @default(false) @map("email_notify_enabled")
+  mailConfigEnc Json? @map("mail_config_enc")
+  notificationTriggers Json @default("{}") @map("notification_triggers")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  @@map("system_settings")
+}

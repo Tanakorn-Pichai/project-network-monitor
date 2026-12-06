@@ -4,7 +4,6 @@ import { useApp } from '../../context/AppContext';
 import { downloadRunningConfigFile, generateRunningConfig } from '../../utils/configGenerator';
 import {
   AlertTriangle,
-  RotateCw,
   Power,
   PowerOff,
   Radio,
@@ -23,7 +22,7 @@ import {
   History,
 } from 'lucide-react';
 
-export type ControlActionType = 'reboot' | 'enable_port' | 'shutdown_port' | 'ping' | 'backup' | 'restore';
+export type ControlActionType = 'enable_port' | 'shutdown_port' | 'ping' | 'backup' | 'restore';
 
 interface DeviceControlModalProps {
   device: Device;
@@ -40,7 +39,7 @@ export const DeviceControlModal: React.FC<DeviceControlModalProps> = ({
   isOpen,
   onClose,
 }) => {
-  const { rebootDevice, togglePort, pingDevice, backupDeviceConfig, restoreDeviceConfig, language } = useApp();
+  const { togglePort, pingDevice, backupDeviceConfig, restoreDeviceConfig, language } = useApp();
 
   const [step, setStep] = useState<'confirm' | 'executing' | 'result'>('confirm');
   const [selectedPort, setSelectedPort] = useState<number>(portNumber || (device.ports[0]?.portNumber || 1));
@@ -56,17 +55,6 @@ export const DeviceControlModal: React.FC<DeviceControlModalProps> = ({
 
   const getActionDetails = () => {
     switch (actionType) {
-      case 'reboot':
-        return {
-          title: language === 'th' ? 'ยืนยันการรีบูตอุปกรณ์ (Soft Reboot)' : 'Confirm Device Reboot',
-          description: language === 'th'
-            ? `คุณต้องการส่งคำสั่งรีสตาร์ทอุปกรณ์ ${device.name} (${device.ipAddress}) หรือไม่? การทำงานของอุปกรณ์และทราฟฟิกจะหยุดชั่วคราวเป็นเวลาประมาณ 1-2 นาที`
-            : `Are you sure you want to reboot ${device.name} (${device.ipAddress})? Traffic passing through this device will temporarily drop for 1-2 minutes.`,
-          icon: RotateCw,
-          iconColor: 'text-amber-600 dark:text-amber-400',
-          confirmLabel: language === 'th' ? 'ยืนยันรีสตาร์ท' : 'Confirm Reboot',
-          confirmButtonClass: 'bg-amber-600 hover:bg-amber-700 text-white',
-        };
       case 'enable_port':
         return {
           title: language === 'th' ? `เปิดใช้งานพอร์ต (Port Enable)` : 'Enable Interface Port',
@@ -135,25 +123,7 @@ export const DeviceControlModal: React.FC<DeviceControlModalProps> = ({
       `[SSH/API] Established TLS 1.3 secure session to ${device.ipAddress}:443`,
     ]);
 
-    if (actionType === 'reboot') {
-      setTimeout(() => {
-        setExecutionOutput(prev => [
-          ...prev,
-          `[CLI] # reload warm / force`,
-          `[SYS] System checkpoint written to NVRAM.`,
-          `[SYS] Initiating processor hardware reset...`,
-        ]);
-      }, 700);
-
-      const ok = await rebootDevice(device.id);
-      setResultSuccess(ok);
-      setExecutionOutput(prev => [
-        ...prev,
-        `[SYS] Bootloader executed kernel bootstrap.`,
-        `[STATUS] All interfaces came back up. ICMP response: OK.`,
-      ]);
-      setStep('result');
-    } else if (actionType === 'enable_port' || actionType === 'shutdown_port') {
+    if (actionType === 'enable_port' || actionType === 'shutdown_port') {
       setTimeout(() => {
         setExecutionOutput(prev => [
           ...prev,

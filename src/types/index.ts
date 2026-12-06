@@ -22,6 +22,8 @@ export interface Device {
   name: string;
   type: DeviceType;
   ipAddress: string;
+  monitorProtocol?: 'icmp' | 'snmp_v2c' | 'snmp_v3' | 'api';
+  snmpPort?: number;
   macAddress: string;
   model: string;
   serialNumber: string;
@@ -167,6 +169,18 @@ export interface UserSettings {
   updatedAt?: string;
 }
 
+export type WallMaterial = 'concrete' | 'brick' | 'wood' | 'drywall' | 'glass' | 'metal';
+
+export interface FloorWall {
+  id: string;
+  x1: number; // percentage 0-100
+  y1: number; // percentage 0-100
+  x2: number; // percentage 0-100
+  y2: number; // percentage 0-100
+  material: WallMaterial;
+  label?: string;
+}
+
 export interface AccessPoint {
   id: string;
   name: string;
@@ -176,6 +190,7 @@ export interface AccessPoint {
   x: number; // percentage 0-100
   y: number; // percentage 0-100
   signalStrength: number; // dBm (-30 to -90)
+  txPowerDbm?: number; // Transmit power in dBm (default 20)
   status: DeviceStatus;
   clientsCount: number;
   channel: number;
@@ -207,6 +222,8 @@ export interface Building {
   apCount: number;
   floorPlanImages?: Record<string, string>; // floorName -> image URL or base64
   floorRooms?: Record<string, FloorRoom[]>; // floorName -> list of rooms
+  floorWalls?: Record<string, FloorWall[]>; // floorName -> list of wall segments with materials
+  floorWidthMeters?: Record<string, number>; // floorName -> real-world width in meters
 }
 
 export interface SystemSettings {
