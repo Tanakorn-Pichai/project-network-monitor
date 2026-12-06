@@ -87,8 +87,8 @@ export const DashboardView: React.FC = () => {
   ).toFixed(1);
 
   // Total Traffic
-  const totalTrafficIn = devices.reduce((acc, d) => acc + d.traffic.in, 0).toFixed(1);
-  const totalTrafficOut = devices.reduce((acc, d) => acc + d.traffic.out, 0).toFixed(1);
+  const totalTrafficIn = devices.reduce((acc, d) => acc + (d.traffic?.in ?? 0), 0).toFixed(1);
+  const totalTrafficOut = devices.reduce((acc, d) => acc + (d.traffic?.out ?? 0), 0).toFixed(1);
 
   // Target devices for topology hierarchy cards (ปุ่มกดไปหาอุปกรณ์ได้ทันที)
   const gatewayDevice = useMemo(() => {

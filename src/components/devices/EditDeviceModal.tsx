@@ -45,6 +45,8 @@ export const EditDeviceModal: React.FC<EditDeviceModalProps> = ({
   const [floor, setFloor] = useState('Floor 1');
   const [location, setLocation] = useState('');
   const [status, setStatus] = useState<DeviceStatus>('up');
+  const [monitorProtocol, setMonitorProtocol] = useState<'icmp' | 'snmp_v2c' | 'snmp_v3' | 'api'>('icmp');
+  const [snmpPort, setSnmpPort] = useState('161');
   const [isSaving, setIsSaving] = useState(false);
 
   // AP specific parameters
@@ -67,6 +69,8 @@ export const EditDeviceModal: React.FC<EditDeviceModalProps> = ({
       setSerialNumber(device.serialNumber || '');
       setLocation(device.location || '');
       setStatus(device.status);
+      setMonitorProtocol(device.monitorProtocol || 'icmp');
+      setSnmpPort(String(device.snmpPort || 161));
 
       // Find building id by matching name
       const matchedBuilding = buildings.find(
@@ -135,6 +139,8 @@ export const EditDeviceModal: React.FC<EditDeviceModalProps> = ({
       floor,
       location: location.trim(),
       status,
+      monitorProtocol,
+      snmpPort: Number(snmpPort) || 161,
     };
 
     const apUpdates = type === 'Access Point' ? {
@@ -303,6 +309,11 @@ export const EditDeviceModal: React.FC<EditDeviceModalProps> = ({
                 className="w-full px-3.5 py-2 text-xs font-mono rounded-xl bg-[#F6F7F9] dark:bg-zinc-800/70 border border-[#E4E4E7] dark:border-zinc-700 focus:outline-none focus:border-[#18181B] dark:focus:border-[#84CC16] text-[#18181B] dark:text-zinc-100 disabled:opacity-60"
               />
             </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div><label className="block text-xs font-semibold mb-1.5">Monitoring Protocol</label><select value={monitorProtocol} onChange={e => setMonitorProtocol(e.target.value as typeof monitorProtocol)} disabled={!canManageNetwork} className="w-full px-3.5 py-2 text-xs rounded-xl border"><option value="icmp">ICMP Ping</option><option value="snmp_v2c">SNMP v2c</option><option value="snmp_v3">SNMP v3</option><option value="api">Vendor API</option></select></div>
+            <div><label className="block text-xs font-semibold mb-1.5">SNMP Port</label><input type="number" value={snmpPort} onChange={e => setSnmpPort(e.target.value)} disabled={!canManageNetwork || monitorProtocol === 'icmp'} className="w-full px-3.5 py-2 text-xs rounded-xl border disabled:opacity-50" /></div>
           </div>
 
           {/* Section 2: Building, Floor, Location */}

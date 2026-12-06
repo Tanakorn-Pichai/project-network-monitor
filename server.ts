@@ -15,6 +15,8 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
+// Prisma BigInt fields (for example uptime and audit IDs) must be JSON-safe.
+app.set('json replacer', (_key: string, value: unknown) => typeof value === 'bigint' ? Number(value) : value);
 const PORT = parseInt(process.env.PORT || '3000', 10);
 const isProd = process.env.NODE_ENV === 'production';
 

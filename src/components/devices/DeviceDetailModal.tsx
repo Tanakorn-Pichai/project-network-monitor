@@ -94,8 +94,8 @@ export const DeviceDetailModal: React.FC<DeviceDetailModalProps> = ({
     }
 
     const baseLat = device.status === 'down' ? 0 : Math.max(1.2, device.responseTime);
-    const baseIn = Math.max(12, device.traffic.in);
-    const baseOut = Math.max(8, device.traffic.out);
+    const baseIn = Math.max(0, device.traffic?.in ?? 0);
+    const baseOut = Math.max(0, device.traffic?.out ?? 0);
     const devChar = device.name.charCodeAt(0) || 65;
 
     return labels.map((label, idx) => {
@@ -136,8 +136,8 @@ export const DeviceDetailModal: React.FC<DeviceDetailModalProps> = ({
   };
 
   const latencyVal = Math.max(1.2, device.responseTime);
-  const trafficInVal = device.traffic.in;
-  const trafficOutVal = device.traffic.out;
+  const trafficInVal = device.traffic?.in ?? 0;
+  const trafficOutVal = device.traffic?.out ?? 0;
   const cpuVal = device.cpuUsage;
   const memVal = device.memoryUsage;
 

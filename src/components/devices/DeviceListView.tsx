@@ -81,13 +81,15 @@ export const DeviceListView: React.FC = () => {
   const buildingOptions = useMemo(() => {
     const map = new Map<string, string>();
     buildings.forEach(b => {
-      const key = b.name.split(' (')[0].trim();
-      const label = b.thaiName ? `${b.thaiName} (${key})` : b.name;
+      const buildingName = typeof b.name === 'string' ? b.name : '';
+      const key = buildingName.split(' (')[0].trim();
+      const label = b.thaiName ? `${b.thaiName} (${key})` : buildingName;
       if (!map.has(key)) map.set(key, label);
     });
     devices.forEach(d => {
-      const key = d.building.split(' (')[0].trim();
-      if (key && !map.has(key)) map.set(key, d.building);
+      const buildingName = typeof d.building === 'string' ? d.building : '';
+      const key = buildingName.split(' (')[0].trim();
+      if (key && !map.has(key)) map.set(key, buildingName);
     });
     return Array.from(map.entries()).map(([value, label]) => ({ value, label }));
   }, [buildings, devices]);
@@ -95,7 +97,7 @@ export const DeviceListView: React.FC = () => {
   const availableFloors = useMemo(() => {
     const floorSet = new Set<string>();
     buildings.forEach(b => {
-      const key = b.name.split(' (')[0].trim();
+      const key = (typeof b.name === 'string' ? b.name : '').split(' (')[0].trim();
       if (buildingFilter === 'All' || key === buildingFilter || b.name.includes(buildingFilter)) {
         b.floors?.forEach(f => {
           if (f) floorSet.add(f);
@@ -103,7 +105,7 @@ export const DeviceListView: React.FC = () => {
       }
     });
     devices.forEach(d => {
-      if (buildingFilter === 'All' || d.building.includes(buildingFilter)) {
+      if (buildingFilter === 'All' || (typeof d.building === 'string' ? d.building : '').includes(buildingFilter)) {
         if (d.floor) floorSet.add(d.floor);
       }
     });
@@ -132,7 +134,7 @@ export const DeviceListView: React.FC = () => {
         if (typeFilter !== 'All' && device.type !== typeFilter) return false;
 
         // Building filter
-        if (buildingFilter !== 'All' && !device.building.includes(buildingFilter)) return false;
+        if (buildingFilter !== 'All' && !(typeof device.building === 'string' ? device.building : '').includes(buildingFilter)) return false;
 
         // Floor filter
         if (floorFilter !== 'All' && device.floor !== floorFilter) return false;

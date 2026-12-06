@@ -2287,12 +2287,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }
     const changesDetail = changes.length > 0 ? changes.join(', ') : 'ปรับปรุงการตั้งค่าเครือข่าย';
 
-    setDevices(prev => prev.map(d => {
-      if (d.id === deviceId) {
-        return { ...d, ...updates, lastChecked: new Date().toISOString() };
-      }
-      return d;
-    }));
+    fetch(`/api/devices/${deviceId}`, { method: 'PATCH', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: updates.name, ipAddress: updates.ipAddress, macAddress: updates.macAddress, model: updates.model, serialNumber: updates.serialNumber, location: updates.location, status: updates.status }) }).then(async response => {
+      if (!response.ok) throw new Error((await response.json()).error || 'Failed to update device');
+      const saved = await response.json();
+      setDevices(prev => prev.map(d => d.id === deviceId ? { ...d, ...saved } : d));
+    }).catch(error => showToast(language === 'th' ? 'แก้ไขอุปกรณ์ไม่สำเร็จ' : 'Device update failed', error.message, 'error'));
 
     // If matching AP or AccessPoint updates exist
     setAccessPoints(prev => prev.map(ap => {

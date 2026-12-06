@@ -11,7 +11,7 @@ import { authenticateToken, requireAdmin, requireSelfOrAdmin } from './middlewar
 
 const router = Router();
 router.use(cookieParser());
-const asyncRoute = (fn: (req: Request, res: Response) => Promise<unknown>) => (req: Request, res: Response) => fn(req, res).catch((e) => { console.error(e); res.status(500).json({ error: 'Internal server error' }); });
+const asyncRoute = (fn: (req: Request, res: Response) => Promise<unknown>) => (req: Request, res: Response) => fn(req, res).catch((e: any) => { console.error(e); res.status(500).json({ error: process.env.NODE_ENV === 'production' ? 'Internal server error' : (e?.message || 'Internal server error') }); });
 const idParam = z.object({ id: z.string().min(1) });
 const loginSchema = z.object({ email: z.string().email(), password: z.string().min(1) });
 const deviceSchema = z.object({ name: z.string().min(1), type: z.enum(['Switch','Router','AccessPoint','Firewall','Server']), ipAddress: z.string().min(1), macAddress: z.string().optional(), model: z.string().optional(), buildingId: z.string().nullable().optional(), floorId: z.string().nullable().optional(), location: z.string().optional(), monitorProtocol: z.enum(['icmp','snmp_v2c','snmp_v3','api']).optional() });

@@ -220,13 +220,14 @@ export const TopologyView: React.FC = () => {
   const buildingOptions = useMemo(() => {
     const map = new Map<string, string>();
     buildings.forEach(b => {
-      const key = b.name.split(' (')[0].trim();
+      const key = (b.name || '').split(' (')[0].trim();
       const label = b.thaiName ? `${b.thaiName} (${key})` : b.name;
       if (!map.has(key)) map.set(key, label);
     });
     devices.forEach(d => {
-      const key = d.building.split(' (')[0].trim();
-      if (key && !map.has(key)) map.set(key, d.building);
+      const buildingValue = typeof d.building === 'string' ? d.building : '';
+      const key = buildingValue.split(' (')[0].trim();
+      if (key && !map.has(key)) map.set(key, buildingValue);
     });
     return Array.from(map.entries()).map(([value, label]) => ({ value, label }));
   }, [buildings, devices]);
@@ -234,7 +235,7 @@ export const TopologyView: React.FC = () => {
   const availableFloors = useMemo(() => {
     const floorSet = new Set<string>();
     buildings.forEach(b => {
-      const key = b.name.split(' (')[0].trim();
+      const key = (b.name || '').split(' (')[0].trim();
       if (buildingFilter === 'All' || key === buildingFilter || b.name.includes(buildingFilter)) {
         b.floors?.forEach(f => {
           if (f) floorSet.add(f);
@@ -242,7 +243,8 @@ export const TopologyView: React.FC = () => {
       }
     });
     devices.forEach(d => {
-      if (buildingFilter === 'All' || d.building.includes(buildingFilter)) {
+      const buildingValue = typeof d.building === 'string' ? d.building : '';
+      if (buildingFilter === 'All' || buildingValue.includes(buildingFilter)) {
         if (d.floor) floorSet.add(d.floor);
       }
     });
