@@ -59,6 +59,7 @@ export const DeviceDetailModal: React.FC<DeviceDetailModalProps> = ({
   const { devices, logs, notifications, language, isDarkMode, deleteDevice, canManageNetwork, requireNetworkAdmin } = useApp();
   // Always resolve to the latest live device state from AppContext so reboots & metric changes reflect immediately
   const device = devices.find(d => d.id === initialDevice?.id) || initialDevice;
+  const devicePorts = device?.ports ?? [];
   const [controlAction, setControlAction] = useState<{
     open: boolean;
     type: ControlActionType;
@@ -671,7 +672,7 @@ export const DeviceDetailModal: React.FC<DeviceDetailModalProps> = ({
                   {language === 'th' ? 'สถานะพอร์ตเชื่อมต่อ (Interface Ports)' : 'Interface Ports Matrix'}
                 </h4>
                 <span className="text-xs font-mono text-zinc-500 tabular-nums">
-                  {device.ports.filter(p => p.status === 'up').length}/{device.ports.length} Up
+                  {devicePorts.filter(p => p.status === 'up').length}/{devicePorts.length} Up
                 </span>
               </div>
 
@@ -689,7 +690,7 @@ export const DeviceDetailModal: React.FC<DeviceDetailModalProps> = ({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#E4E4E7]/70 dark:divide-zinc-800 bg-white dark:bg-zinc-900">
-                    {device.ports.map(port => (
+                    {devicePorts.map(port => (
                       <tr key={port.portNumber} className="hover:bg-[#F6F7F9]/80 dark:hover:bg-zinc-800/40">
                         <td className="py-2.5 px-3.5 font-mono font-semibold text-[#18181B] dark:text-zinc-100 tabular-nums">
                           #{port.portNumber}

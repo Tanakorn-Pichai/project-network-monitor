@@ -17,15 +17,6 @@ import {
   DeviceStatus,
   SeverityLevel,
 } from '../types';
-import {
-  INITIAL_BUILDINGS,
-  INITIAL_DEVICES,
-  INITIAL_ACCESS_POINTS,
-  INITIAL_NOTIFICATIONS,
-  INITIAL_LOGS,
-  INITIAL_USERS,
-  INITIAL_SETTINGS,
-} from '../data/mockData';
 import { getDownstreamDeviceIds } from '../utils/networkTopology';
 
 export type AppView =
@@ -227,6 +218,89 @@ const inferLogCategory = (actionType?: string, description?: string): LogCategor
   return 'event';
 };
 
+const formatUptime = (seconds: number | bigint | undefined) => {
+  const total = Number(seconds || 0);
+  const days = Math.floor(total / 86400);
+  const hours = Math.floor((total % 86400) / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  return `${days}d ${hours}h ${minutes}m`;
+};
+
+const toDevice = (device: any): Device => ({
+  id: device.id,
+  name: device.name,
+  type: device.type === 'AccessPoint' ? 'Access Point' : device.type,
+  ipAddress: device.ipAddress,
+  monitorProtocol: device.monitorProtocol,
+  snmpPort: device.snmpPort,
+  macAddress: device.macAddress || '',
+  model: device.model || '',
+  serialNumber: device.serialNumber || '',
+  firmware: device.firmware || '',
+  building: device.building?.name || '',
+  floor: device.floor?.name || '',
+  location: device.location || '',
+  status: device.status,
+  responseTime: Number(device.responseTime || 0),
+  uptime: formatUptime(device.uptimeSeconds),
+  uptimeSeconds: Number(device.uptimeSeconds || 0),
+  lastChecked: device.lastCheckedAt || device.updatedAt || '',
+  traffic: { in: Number(device.trafficInMbps || 0), out: Number(device.trafficOutMbps || 0) },
+  cpuUsage: Number(device.cpuUsage || 0),
+  memoryUsage: Number(device.memoryUsage || 0),
+  storageUsage: Number(device.storageUsage || 0),
+  temperature: Number(device.temperature || 0),
+  ports: Array.isArray(device.ports) ? device.ports : [],
+});
+
+const toAccessPoint = (point: any): AccessPoint => {
+  const device = point.device || point;
+  return {
+    id: point.deviceId || device.id,
+    name: device.name,
+    building: device.building?.name || '',
+    floor: device.floor?.name || '',
+    location: device.location || '',
+    x: Number(point.x || 0), y: Number(point.y || 0),
+    signalStrength: Number(point.signalStrength || 0),
+    txPowerDbm: Number(point.txPowerDbm || 0),
+    status: device.status,
+    clientsCount: Number(point.clientsCount || 0),
+    channel: Number(point.channel || 0),
+    frequency: point.frequency === 'BAND_2_4GHZ' ? '2.4GHz' : point.frequency === 'BAND_6GHZ' ? '6GHz' : '5GHz',
+    ipAddress: device.ipAddress,
+    model: device.model || '',
+    coverageRadius: Number(point.coverageRadius || 0),
+  };
+};
+
+const toBuilding = (building: any): Building => ({
+  id: building.id,
+  name: building.name,
+  thaiName: building.thaiName || '',
+  floors: (building.floors || []).map((floor: any) => floor.name),
+  totalDevices: (building.floors || []).reduce((count: number, floor: any) => count + (floor.devices?.length || 0), 0),
+  apCount: (building.floors || []).reduce((count: number, floor: any) => count + (floor.devices?.filter((device: any) => device.accessPoint).length || 0), 0),
+  floorPlanImages: Object.fromEntries((building.floors || []).filter((floor: any) => floor.planImageUrl).map((floor: any) => [floor.name, floor.planImageUrl])),
+  floorRooms: Object.fromEntries((building.floors || []).map((floor: any) => [floor.name, floor.rooms || []])),
+  floorWalls: Object.fromEntries((building.floors || []).map((floor: any) => [floor.name, floor.walls || []])),
+  floorWidthMeters: Object.fromEntries((building.floors || []).map((floor: any) => [floor.name, floor.widthMeters])),
+});
+
+const toAlert = (alert: any): NotificationAlert => ({
+  ...alert,
+  deviceType: alert.deviceType === 'AccessPoint' ? 'Access Point' : alert.deviceType,
+  createdAt: alert.createdAt || '',
+  incidentTimeline: alert.timelineEvents,
+});
+
+const toLog = (log: any): LogEntry => ({
+  ...log,
+  id: String(log.id),
+  user: log.actorName || log.user || '',
+  timestamp: log.timestamp || '',
+});
+
 export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   // Authentication and business data come from the API, never a browser mock session.
   const [currentUser, setCurrentUser] = useState<User | null>(null);
@@ -236,21 +310,21 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   useEffect(() => {
     if (!currentUser) return;
-    fetch('/api/buildings', { credentials: 'include' }).then(r => r.ok ? r.json() : []).then(data => setBuildings(Array.isArray(data) ? data : [])).catch(() => setBuildings([]));
+    fetch('/api/buildings', { credentials: 'include' }).then(r => r.ok ? r.json() : []).then(data => setBuildings(Array.isArray(data) ? data.map(toBuilding) : [])).catch(() => setBuildings([]));
   }, [currentUser]);
 
   const [devices, setDevices] = useState<Device[]>([]);
 
   useEffect(() => {
     if (!currentUser) return;
-    fetch('/api/devices', { credentials: 'include' }).then(r => r.ok ? r.json() : []).then(data => setDevices(Array.isArray(data) ? data : [])).catch(() => setDevices([]));
+    fetch('/api/devices', { credentials: 'include' }).then(r => r.ok ? r.json() : []).then(data => setDevices(Array.isArray(data) ? data.map(toDevice) : [])).catch(() => setDevices([]));
   }, [currentUser]);
 
   const [accessPoints, setAccessPoints] = useState<AccessPoint[]>([]);
 
   useEffect(() => {
     if (!currentUser) return;
-    fetch('/api/access-points', { credentials: 'include' }).then(r => r.ok ? r.json() : []).then(data => setAccessPoints(Array.isArray(data) ? data : [])).catch(() => setAccessPoints([]));
+    fetch('/api/access-points', { credentials: 'include' }).then(r => r.ok ? r.json() : []).then(data => setAccessPoints(Array.isArray(data) ? data.map(toAccessPoint) : [])).catch(() => setAccessPoints([]));
   }, [currentUser]);
 
   const [deviceFilter, setDeviceFilter] = useState<{
@@ -260,11 +334,34 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   }>({ type: 'All', status: 'All', sortBy: 'status' });
   const [notifications, setNotifications] = useState<NotificationAlert[]>([]);
 
+  useEffect(() => {
+    if (!currentUser) {
+      setNotifications([]);
+      return;
+    }
+    fetch('/api/alerts', { credentials: 'include' })
+      .then(response => response.ok ? response.json() : [])
+      .then(data => setNotifications(Array.isArray(data) ? data.map(toAlert) : []))
+      .catch(() => setNotifications([]));
+  }, [currentUser?.id]);
+
   // 30-Day Audit Log Retention Policy (เก็บ logs ย้อนหลัง 30 วัน)
   const MAX_LOG_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
   const [logs, setLogs] = useState<LogEntry[]>([]);
 
+  useEffect(() => {
+    if (!currentUser) {
+      setLogs([]);
+      return;
+    }
+    fetch('/api/logs', { credentials: 'include' })
+      .then(response => response.ok ? response.json() : [])
+      .then(data => setLogs(Array.isArray(data) ? data.map(toLog) : []))
+      .catch(() => setLogs([]));
+  }, [currentUser?.id]);
+
+  // Keep only a local UI cache; the source of truth is the backend audit log.
   // Sync logs to localStorage while enforcing the 30-day retention cutoff
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -273,49 +370,29 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       localStorage.setItem('fba_audit_logs', JSON.stringify(validLogs));
     }
   }, [logs]);
-  const [users, setUsers] = useState<User[]>(() => {
-    if (typeof window !== 'undefined') {
-      const savedUsers = localStorage.getItem('fba_system_users');
-      if (savedUsers) {
-        try {
-          const parsed = JSON.parse(savedUsers);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            const sanitized = parsed.map((u: User) => {
-              const normalizedRole = normalizeUserRole(u.role, u.username);
-              return {
-                ...u,
-                role: normalizedRole,
-                permissions: normalizeUserPermissions(normalizedRole),
-              };
-            });
-            // Ensure at least one Admin account is always present
-            const hasAdmin = sanitized.some(
-              (u: User) => u.role === 'Admin' || u.username === 'superadmin'
-            );
-            if (!hasAdmin) {
-              return [INITIAL_USERS[0], ...sanitized];
-            }
-            return sanitized;
-          }
-        } catch (e) {
-          console.error('Failed to parse system users:', e);
-        }
-      }
+  const [users, setUsers] = useState<User[]>([]);
+
+  useEffect(() => {
+    if (!currentUser) {
+      setUsers([]);
+      return;
     }
-    return INITIAL_USERS;
-  });
+    fetch('/api/users', { credentials: 'include' })
+      .then(response => response.ok ? response.json() : { users: [] })
+      .then(data => {
+        const serverUsers = Array.isArray(data) ? data : data.users;
+        setUsers(Array.isArray(serverUsers) ? serverUsers.map((user: User) => {
+          const role = normalizeUserRole(user.role, user.username);
+          return { ...user, role, permissions: normalizeUserPermissions(role), lastActivity: user.lastActivity || user.lastLogin || '' };
+        }) : []);
+      })
+      .catch(() => setUsers([]));
+  }, [currentUser?.id]);
 
   // Sound Alert state (Web Audio API)
   const [alertSoundEnabled, setAlertSoundEnabled] = useState<boolean>(() => {
     return soundAlert.isEnabled();
   });
-
-  // Sync users list to localStorage
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('fba_system_users', JSON.stringify(users));
-    }
-  }, [users]);
 
   // Default per-user settings generator
   const getDefaultUserSettings = useCallback((user?: User | null | Partial<User>): UserSettings => {
@@ -381,26 +458,23 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     return null;
   });
 
-  const [settings, setSettings] = useState<SystemSettings>(() => {
-    if (currentUser) {
-      const uSet = getUserSettings(currentUser.id);
-      return {
-        ...INITIAL_SETTINGS,
-        language: uSet.language || INITIAL_SETTINGS.language,
-        pollingIntervalSeconds: uSet.pollingIntervalSeconds || INITIAL_SETTINGS.pollingIntervalSeconds,
-        autoRefresh: uSet.autoRefresh ?? INITIAL_SETTINGS.autoRefresh,
-        defaultViewMode: uSet.defaultViewMode || INITIAL_SETTINGS.defaultViewMode,
-        latencyThresholds: uSet.latencyThresholds || { warning: 45, critical: 120 },
-        packetLossThreshold: uSet.packetLossThreshold || 5,
-        apClientThreshold: uSet.apClientThreshold || 35,
-        notificationTriggers: {
-          ...INITIAL_SETTINGS.notificationTriggers,
-          ...uSet.notificationTriggers,
-        },
-      };
-    }
-    return INITIAL_SETTINGS;
-  });
+  const [settings, setSettings] = useState<SystemSettings>(() => ({
+    facultyName: '', facultyNameEn: '', departmentName: '', pollingIntervalSeconds: 30,
+    autoRefresh: true, theme: 'light', accentColor: '#2563eb', emailAlertsEnabled: false,
+    alertSoundEnabled: true, minAlertSeverity: 'warning', pingTimeoutMs: 2000,
+    cpuThresholdPercent: 85, packetLossThresholdPercent: 5, defaultViewMode: 'table', language: 'th',
+  }));
+
+  useEffect(() => {
+    if (!currentUser) return;
+    fetch('/api/system-settings', { credentials: 'include' })
+      .then(response => response.ok ? response.json() : null)
+      .then(data => {
+        if (!data) return;
+        setSettings(prev => ({ ...prev, ...data, pollingIntervalSeconds: data.pollingIntervalSec ?? prev.pollingIntervalSeconds, packetLossThresholdPercent: data.packetLossThreshold ?? prev.packetLossThresholdPercent }));
+      })
+      .catch(() => {});
+  }, [currentUser?.id]);
 
   const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null);
   const [selectedApId, setSelectedApId] = useState<string | null>(null);
@@ -1381,44 +1455,22 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const pingDevice = useCallback(async (deviceId: string): Promise<{ success: boolean; latency: number }> => {
     const dev = devices.find(d => d.id === deviceId);
     if (!dev) return { success: false, latency: 0 };
-
-    await new Promise(res => setTimeout(res, 700));
-
-    if (dev.status === 'down') {
+    try {
+      const response = await fetch(`/api/devices/${encodeURIComponent(deviceId)}/ping`, { method: 'POST', credentials: 'include' });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Ping failed');
+      setDevices(prev => prev.map(item => item.id === deviceId ? { ...item, status: data.status, responseTime: Number(data.time || 0), lastChecked: new Date().toISOString() } : item));
       showToast(
-        language === 'th' ? 'Ping ล้มเหลว (Request Timed Out)' : 'Ping Failed (Timed Out)',
-        `${dev.name} (${dev.ipAddress}) 100% packet loss`,
-        'error'
+        data.alive ? (language === 'th' ? 'Ping ตอบสนองปกติ' : 'Ping Reply Successful') : (language === 'th' ? 'Ping ไม่สำเร็จ' : 'Ping Failed'),
+        `${dev.name} (${dev.ipAddress}) ${data.packetLossPct}% packet loss${data.alive ? `, ${data.time} ms` : ''}`,
+        data.alive ? 'success' : 'error'
       );
-      addLog({
-        deviceId,
-        deviceName: dev.name,
-        user: currentUser ? currentUser.name : 'Superadmin',
-        actionType: 'Ping Diagnostic',
-        description: `ICMP Echo ping request to ${dev.ipAddress} timed out (100% packet loss)`,
-        result: 'failed',
-        ipAddress: dev.ipAddress,
-      });
+      return { success: Boolean(data.alive), latency: Number(data.time || 0) };
+    } catch (error: any) {
+      showToast(language === 'th' ? 'เชื่อมต่อระบบ Ping ไม่สำเร็จ' : 'Ping Service Error', error.message, 'error');
       return { success: false, latency: 0 };
     }
-
-    const latency = Math.round((Math.random() * 2 + dev.responseTime) * 10) / 10;
-    showToast(
-      language === 'th' ? 'Ping ตอบสนองปกติ' : 'Ping Reply Successful',
-      `Reply from ${dev.ipAddress}: time=${latency}ms TTL=64`,
-      'success'
-    );
-    addLog({
-      deviceId,
-      deviceName: dev.name,
-      user: currentUser ? currentUser.name : 'Superadmin',
-      actionType: 'Ping Diagnostic',
-      description: `ICMP Echo ping diagnostic to ${dev.ipAddress} replied in ${latency} ms (TTL=64)`,
-      result: 'success',
-      ipAddress: dev.ipAddress,
-    });
-    return { success: true, latency };
-  }, [devices, language, showToast, addLog, currentUser]);
+  }, [devices, language, showToast]);
 
   const backupDeviceConfig = useCallback(async (deviceId: string): Promise<boolean> => {
     const dev = devices.find(d => d.id === deviceId);
@@ -1609,14 +1661,20 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   // Notifications
   const unreadAlertCount = notifications.filter(n => n.status === 'unread').length;
 
-  const markAlertAsRead = useCallback((alertId: string) => {
+  const markAlertAsRead = useCallback(async (alertId: string) => {
     setNotifications(prev =>
       prev.map(n => (n.id === alertId ? { ...n, status: 'read' } : n))
     );
+    try {
+      await fetch(`/api/alerts/${alertId}/read`, { method: 'PATCH', credentials: 'include' });
+    } catch {}
   }, []);
 
-  const markAllAlertsAsRead = useCallback(() => {
+  const markAllAlertsAsRead = useCallback(async () => {
     setNotifications(prev => prev.map(n => ({ ...n, status: 'read' })));
+    try {
+      await fetch('/api/alerts/read-all', { method: 'PATCH', credentials: 'include' });
+    } catch {}
     showToast(
       language === 'th' ? 'ทำเครื่องหมายอ่านแล้วทั้งหมด' : 'All Alerts Marked as Read',
       language === 'th' ? 'ล้างสถานะแจ้งเตือนที่ค้างอยู่แล้ว' : 'All alerts have been acknowledged',
@@ -2254,12 +2312,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     if (!requireNetworkAdmin(language === 'th' ? 'เพิ่มอุปกรณ์' : 'add devices')) return false;
     const typeMap: Record<string, 'Switch' | 'Router' | 'AccessPoint' | 'Firewall' | 'Server'> = { 'Access Point': 'AccessPoint' };
     fetch('/api/devices', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: newDevice.name, type: typeMap[newDevice.type] || newDevice.type, ipAddress: newDevice.ipAddress, macAddress: newDevice.macAddress, model: newDevice.model, location: newDevice.location, monitorProtocol: (newDevice as any).monitorProtocol || 'icmp', snmpPort: (newDevice as any).snmpPort || 161 }) }).then(async response => {
-      if (!response.ok) throw new Error((await response.json()).error || 'Failed to add device');
-      const saved = await response.json();
-      setDevices(prev => [saved, ...prev]);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Failed to add device');
+      setDevices(prev => [toDevice(data), ...prev]);
+      showToast(language === 'th' ? 'เพิ่มอุปกรณ์สำเร็จ' : 'Device added', newDevice.name, 'success');
     }).catch(error => showToast(language === 'th' ? 'เพิ่มอุปกรณ์ไม่สำเร็จ' : 'Device add failed', error.message, 'error'));
-
-    showToast(language === 'th' ? 'เพิ่มอุปกรณ์แล้ว' : 'Device added', newDevice.name, 'success');
     return true;
   }, [requireNetworkAdmin, language, showToast]);
 
@@ -2418,7 +2475,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   }, [currentUser, language, showToast, updateUserSettings]);
 
   const resetSettings = useCallback(() => {
-    setSettings(INITIAL_SETTINGS);
+    setSettings(prev => ({ ...prev, ...getDefaultUserSettings(currentUser) }));
     if (currentUser) {
       const defaultPref = getDefaultUserSettings(currentUser);
       updateUserSettings(currentUser.id, defaultPref);
@@ -2430,56 +2487,32 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     );
   }, [currentUser, getDefaultUserSettings, language, showToast, updateUserSettings]);
 
-  // Refresh Mock Data with slight dynamic variance
-  const refreshMockData = useCallback(() => {
+  // Refresh telemetry from the monitoring backend; never generate client-side values.
+  const refreshMockData = useCallback(async () => {
     setIsRefreshing(true);
-    setTimeout(() => {
-      setDevices(prev =>
-        prev.map(d => {
-          if (d.status === 'down') return d;
-          const jitter = (Math.random() - 0.5) * 1.2;
-          const newPing = Math.max(0.8, Math.round((d.responseTime + jitter) * 10) / 10);
-          const trafficInJitter = (Math.random() - 0.5) * 20;
-          const trafficOutJitter = (Math.random() - 0.5) * 15;
-          return {
-            ...d,
-            responseTime: newPing,
-            traffic: {
-              in: Math.max(10, Math.round((d.traffic.in + trafficInJitter) * 10) / 10),
-              out: Math.max(5, Math.round((d.traffic.out + trafficOutJitter) * 10) / 10),
-            },
-            cpuUsage: Math.min(95, Math.max(10, Math.round(d.cpuUsage + (Math.random() - 0.5) * 8))),
-            lastChecked: new Date().toISOString(),
-          };
-        })
-      );
+    try {
+      const response = await fetch('/api/devices/refresh', { method: 'POST', credentials: 'include' });
+      if (!response.ok) throw new Error('Unable to refresh device telemetry');
+      const [deviceResponse, pointResponse] = await Promise.all([
+        fetch('/api/devices', { credentials: 'include' }),
+        fetch('/api/access-points', { credentials: 'include' }),
+      ]);
+      if (deviceResponse.ok) setDevices((await deviceResponse.json()).map(toDevice));
+      if (pointResponse.ok) setAccessPoints((await pointResponse.json()).map(toAccessPoint));
+      showToast(language === 'th' ? 'อัปเดตข้อมูลสดแล้ว' : 'Data Refreshed', language === 'th' ? 'อ่านค่าจากอุปกรณ์จริงเรียบร้อย' : 'Live telemetry synchronized from monitored devices', 'info');
+    } catch (error: any) {
+      showToast(language === 'th' ? 'อัปเดตข้อมูลไม่สำเร็จ' : 'Refresh Failed', error.message || 'Unable to read live telemetry', 'error');
+    } finally {
       setIsRefreshing(false);
-      showToast(
-        language === 'th' ? 'อัปเดตข้อมูลสดแล้ว' : 'Data Refreshed',
-        language === 'th' ? 'ซิงโครไนซ์สถานะอุปกรณ์และทราฟฟิกเรียบร้อย' : 'Telemetry and device states synchronized',
-        'info'
-      );
-    }, 600);
+    }
   }, [language, showToast]);
 
-  // Auto refresh interval based on settings
+  // Auto refresh interval reads fresh telemetry from the backend.
   useEffect(() => {
-    if (!settings.autoRefresh) return;
-    const interval = setInterval(() => {
-      setDevices(prev =>
-        prev.map(d => {
-          if (d.status === 'down') return d;
-          const jitter = (Math.random() - 0.5) * 0.8;
-          return {
-            ...d,
-            responseTime: Math.max(0.8, Math.round((d.responseTime + jitter) * 10) / 10),
-            lastChecked: new Date().toISOString(),
-          };
-        })
-      );
-    }, settings.pollingIntervalSeconds * 1000);
+    if (!settings.autoRefresh || !currentUser) return;
+    const interval = setInterval(() => { void refreshMockData(); }, settings.pollingIntervalSeconds * 1000);
     return () => clearInterval(interval);
-  }, [settings.autoRefresh, settings.pollingIntervalSeconds]);
+  }, [settings.autoRefresh, settings.pollingIntervalSeconds, currentUser?.id, refreshMockData]);
 
   return (
     <AppContext.Provider

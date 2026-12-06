@@ -118,10 +118,11 @@ export const DeviceControlModal: React.FC<DeviceControlModalProps> = ({
 
   const handleExecute = async () => {
     setStep('executing');
-    setExecutionOutput([
-      `[AUTH] Authenticating administrative session for ${device.name}...`,
-      `[SSH/API] Established TLS 1.3 secure session to ${device.ipAddress}:443`,
-    ]);
+    setExecutionOutput(
+      actionType === 'ping'
+        ? [`[ICMP] Sending echo request to ${device.ipAddress}...`]
+        : [`[AUTH] Authenticating administrative session for ${device.name}...`]
+    );
 
     if (actionType === 'enable_port' || actionType === 'shutdown_port') {
       setTimeout(() => {
@@ -153,8 +154,8 @@ export const DeviceControlModal: React.FC<DeviceControlModalProps> = ({
       setExecutionOutput(prev => [
         ...prev,
         res.success
-          ? `64 bytes from ${device.ipAddress}: icmp_seq=0 ttl=64 time=${res.latency} ms\n64 bytes from ${device.ipAddress}: icmp_seq=1 ttl=64 time=${res.latency + 0.2} ms\n--- ${device.ipAddress} ping statistics: 0% packet loss ---`
-          : `Request timeout for icmp_seq 0\nRequest timeout for icmp_seq 1\n--- ${device.ipAddress} ping statistics: 100% packet loss ---`,
+          ? `[RESULT] ICMP echo reply received from ${device.ipAddress}: time=${res.latency} ms`
+          : `[RESULT] No ICMP echo reply from ${device.ipAddress}: request timed out`,
       ]);
       setStep('result');
     } else if (actionType === 'backup') {

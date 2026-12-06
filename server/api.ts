@@ -52,10 +52,32 @@ router.get('/access-points', authenticateToken, asyncRoute(async (_req, res) => 
   res.json(points);
 }));
 router.get('/devices/:id', authenticateToken, asyncRoute(async(req,res)=>res.json(await prisma.device.findUniqueOrThrow({where:{id:req.params.id},include:{ports:true,accessPoint:true,metrics:{take:100,orderBy:{recordedAt:'desc'}},alerts:true}}))));
-router.post('/devices', authenticateToken, requireAdmin, asyncRoute(async(req,res)=>{const b=deviceSchema.parse(req.body); const d=await prisma.device.create({data:b as any}); await audit(req,'device.create',`Created device ${d.name}`, 'success',d.id); res.status(201).json(d);}));
+router.post('/devices', authenticateToken, requireAdmin, asyncRoute(async(req,res)=>{
+  const b=deviceSchema.parse(req.body);
+  try {
+    const d=await prisma.device.create({data:b as any});
+    await audit(req,'device.create',`Created device ${d.name}`, 'success',d.id);
+    res.status(201).json(d);
+  } catch (error: any) {
+    if (error?.code === 'P2002' && Array.isArray(error?.meta?.target) && error.meta.target.includes('ip_address')) {
+      return res.status(409).json({ error: 'IP address นี้มีอยู่ในระบบแล้ว', field: 'ipAddress' });
+    }
+    throw error;
+  }
+}));
 router.patch('/devices/:id', authenticateToken, requireAdmin, asyncRoute(async(req,res)=>{const d=await prisma.device.update({where:{id:req.params.id},data:req.body}); await audit(req,'device.update',`Updated device ${d.name}`,'success',d.id); res.json(d);}));
 router.delete('/devices/:id', authenticateToken, requireAdmin, asyncRoute(async(req,res)=>{await prisma.device.delete({where:{id:req.params.id}}); res.json({success:true});}));
-router.post('/devices/:id/ping', authenticateToken, asyncRoute(async(req,res)=>{const d=await prisma.device.findUniqueOrThrow({where:{id:req.params.id}}); const result=await ping.promise.probe(d.ipAddress,{timeout:2}); const ms=Number(result.time)||0; const status=result.alive?'up':'down'; await prisma.device.update({where:{id:d.id},data:{status,responseTime:ms,packetLossPct:result.alive?0:100,lastCheckedAt:new Date()}}); res.json({alive:result.alive,time:ms,status});}));
+router.post('/devices/:id/ping', authenticateToken, asyncRoute(async(req,res)=>{
+  const d=await prisma.device.findUniqueOrThrow({where:{id:req.params.id}});
+  const result=await ping.promise.probe(d.ipAddress,{timeout:2, min_reply:1});
+  const ms=Number(result.time)||0;
+  const status=result.alive?'up':'down';
+  const packetLossPct=result.alive?0:100;
+  await prisma.device.update({where:{id:d.id},data:{status,responseTime:ms,packetLossPct,lastCheckedAt:new Date()}});
+  await prisma.deviceMetricHistory.create({data:{deviceId:d.id,status,responseTimeMs:ms,packetLossPct,trafficInMbps:d.trafficInMbps,trafficOutMbps:d.trafficOutMbps,cpuUsage:d.cpuUsage,memoryUsage:d.memoryUsage,temperature:d.temperature}}).catch(()=>undefined);
+  await audit(req,'device.ping',`ICMP ping ${d.ipAddress}: ${status}, ${packetLossPct}% packet loss, ${ms} ms`,'success',d.id);
+  res.json({alive:result.alive,time:ms,status,packetLossPct,output:result.output || ''});
+}));
 router.patch('/devices/:id/status', authenticateToken, requireAdmin, asyncRoute(async(req,res)=>res.json(await prisma.device.update({where:{id:req.params.id},data:{status:req.body.status}}))));
 router.get('/devices/:id/metrics', authenticateToken, asyncRoute(async(req,res)=>res.json(await prisma.deviceMetricHistory.findMany({where:{deviceId:req.params.id},orderBy:{recordedAt:'desc'},take:500}))));
 router.get('/devices/:id/backups', authenticateToken, asyncRoute(async(req,res)=>res.json(await prisma.deviceConfigBackup.findMany({where:{deviceId:req.params.id},orderBy:{createdAt:'desc'}}))));
@@ -89,6 +111,14 @@ router.get('/topology',authenticateToken,asyncRoute(async(_req,res)=>res.json({d
 router.put('/topology/positions',authenticateToken,asyncRoute(async(req,res)=>{const positions=Array.isArray(req.body)?req.body:req.body.positions||[]; await prisma.$transaction(positions.map((p:any)=>prisma.topologyNodePosition.upsert({where:{nodeKey:p.nodeKey},update:{x:p.x,y:p.y,deviceId:p.deviceId||null},create:{nodeKey:p.nodeKey,x:p.x,y:p.y,deviceId:p.deviceId||null}})));res.json({success:true});}));
 router.post('/topology/links',authenticateToken,requireAdmin,asyncRoute(async(req,res)=>res.status(201).json(await prisma.topologyLink.create({data:req.body}))));
 router.delete('/topology/links/:id',authenticateToken,requireAdmin,asyncRoute(async(req,res)=>{await prisma.topologyLink.delete({where:{id:req.params.id}});res.json({success:true});}));
+router.get('/system-settings', authenticateToken, asyncRoute(async (_req, res) => {
+  const settings = await prisma.systemSettings.findUnique({ where: { id: 1 } });
+  res.json(settings || {});
+}));
+router.patch('/system-settings', authenticateToken, requireAdmin, asyncRoute(async (req, res) => {
+  const settings = await prisma.systemSettings.upsert({ where: { id: 1 }, update: req.body, create: { id: 1, ...req.body } as any });
+  res.json(settings);
+}));
 router.get('/dashboard/summary',authenticateToken,asyncRoute(async(_req,res)=>{const [total,up,down,warning,unread]=await Promise.all([prisma.device.count(),prisma.device.count({where:{status:'up'}}),prisma.device.count({where:{status:'down'}}),prisma.device.count({where:{status:'warning'}}),prisma.notificationAlert.count({where:{status:'unread'}})]);res.json({totalDevices:total,upDevices:up,downDevices:down,warningDevices:warning,unreadAlerts:unread});}));
 
 const streams = new Set<Response>();

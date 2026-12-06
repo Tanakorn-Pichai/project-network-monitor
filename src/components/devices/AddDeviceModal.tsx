@@ -18,7 +18,7 @@ export const AddDeviceModal: React.FC<AddDeviceModalProps> = ({
 
   const [name, setName] = useState('');
   const [type, setType] = useState<DeviceType>('Access Point');
-  const [ipAddress, setIpAddress] = useState('192.168.1.');
+  const [ipAddress, setIpAddress] = useState('');
   const [macAddress, setMacAddress] = useState(
     () => `00:1B:67:${Math.floor(Math.random() * 89 + 10)}:${Math.floor(Math.random() * 89 + 10)}:${Math.floor(Math.random() * 89 + 10)}`
   );
